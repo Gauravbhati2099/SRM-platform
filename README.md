@@ -22,4 +22,13 @@ Copy `.env.example` to `.env.local` and set the `NEXT_PUBLIC_*_FORM_URL` values 
 3. Add the form URL variables from `.env.example` in Project Settings > Environment Variables.
 4. Deploy. Vercel uses `vercel.json` and the `npm run build` script automatically.
 
-Analytics are disabled by default. Set `NEXT_PUBLIC_ENABLE_ANALYTICS=true` and provide an approved `NEXT_PUBLIC_ANALYTICS_ENDPOINT` only if portal interaction metrics are required. The portal does not track request records.
+## Google Search Console
+
+1. Deploy the site to Vercel with a real production domain.
+2. Set `NEXT_PUBLIC_SITE_URL` to that exact public URL in Vercel Environment Variables.
+3. Add the site in Google Search Console using the Domain or URL-prefix property that matches the deployed URL.
+4. Choose HTML tag verification and copy the verification token into `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.
+5. Redeploy, then complete verification in Search Console.
+6. Submit `https://your-domain.example/sitemap.xml` in Search Console.
+
+The app exposes `/robots.txt` and `/sitemap.xml` automatically. Search indexing should only be enabled after the production domain, privacy/security notices, and public form links are approved.
