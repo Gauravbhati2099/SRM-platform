@@ -11,9 +11,9 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-## Form links
+## SAP request forms
 
-Copy `.env.example` to `.env.local` and set the `NEXT_PUBLIC_*_FORM_URL` values when the Microsoft Forms links are ready. Cards show loading, success, and configuration error states.
+The SAP cards open native portal forms at `/forms/sap-user`, `/forms/sap-customer`, `/forms/sap-vendor`, and `/forms/sap-material`. They no longer depend on Microsoft Forms URLs.
 
 ## Microsoft sign-in
 

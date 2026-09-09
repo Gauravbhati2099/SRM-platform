@@ -1,0 +1,37 @@
+const STORAGE_KEY = 'tempsens-service-requests';
+
+const DEMO_REQUESTS = [
+  { id: 'TS-F01-2401', title: 'SAP User Creation Request Form', category: 'SAP', status: 'Completed', submittedAt: '2026-08-04T09:15:00.000Z', completedAt: '2026-08-04T14:45:00.000Z', durationHours: 5.5, demo: true },
+  { id: 'TS-F01-2402', title: 'SAP User Creation Request Form', category: 'SAP', status: 'In progress', submittedAt: '2026-08-26T11:20:00.000Z', demo: true },
+  { id: 'TS-F02-2403', title: 'SAP User Master Data Change Request Form', category: 'SAP', status: 'Completed', submittedAt: '2026-08-07T07:40:00.000Z', completedAt: '2026-08-08T10:10:00.000Z', durationHours: 26.5, demo: true },
+  { id: 'TS-F03-2404', title: 'SAP Customer Add Request Form', category: 'SAP', status: 'Submitted', submittedAt: '2026-08-29T13:05:00.000Z', demo: true },
+  { id: 'TS-F03-2405', title: 'SAP Customer Add Request Form', category: 'SAP', status: 'Rejected', submittedAt: '2026-08-12T08:30:00.000Z', completedAt: '2026-08-13T09:00:00.000Z', durationHours: 24.5, rejectionReason: 'Duplicate customer check required', demo: true },
+  { id: 'TS-F04-2406', title: 'SAP Authorization Issue / Access Error Request Form', category: 'SAP', status: 'Completed', submittedAt: '2026-08-18T15:10:00.000Z', completedAt: '2026-08-18T17:25:00.000Z', durationHours: 2.25, demo: true },
+  { id: 'TS-F05-2407', title: 'SAP Employee Exit / User Deactivation & Replacement Form', category: 'SAP', status: 'In progress', submittedAt: '2026-08-25T06:45:00.000Z', demo: true },
+  { id: 'TS-F06-2408', title: 'SAP User Account Support Request Form', category: 'SAP', status: 'Completed', submittedAt: '2026-08-21T10:00:00.000Z', completedAt: '2026-08-21T11:15:00.000Z', durationHours: 1.25, demo: true },
+  { id: 'TS-F07-2409', title: 'SAP Temporary / Emergency Access Request Form', category: 'SAP', status: 'Rejected', submittedAt: '2026-08-23T18:30:00.000Z', completedAt: '2026-08-23T19:05:00.000Z', durationHours: 0.58, rejectionReason: 'Approver confirmation missing', demo: true },
+  { id: 'TS-F08-2410', title: 'SAP Periodic User Access Review / Revalidation Form', category: 'SAP', status: 'Submitted', submittedAt: '2026-08-30T09:00:00.000Z', demo: true },
+  { id: 'TS-F09-2411', title: 'SAP Material Add Request Form', category: 'SAP', status: 'Completed', submittedAt: '2026-08-11T12:15:00.000Z', completedAt: '2026-08-14T08:45:00.000Z', durationHours: 68.5, demo: true },
+  { id: 'TS-F10-2412', title: 'SAP Vendor Add Request Form', category: 'SAP', status: 'In progress', submittedAt: '2026-08-28T07:20:00.000Z', demo: true },
+];
+
+export function getRequests() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const requests = stored ? JSON.parse(stored) : [];
+    const existingIds = new Set(requests.map((request) => request.id));
+    const missingDemoRequests = DEMO_REQUESTS.filter((request) => !existingIds.has(request.id));
+    if (missingDemoRequests.length) window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...requests, ...missingDemoRequests]));
+    return [...requests, ...missingDemoRequests];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRequest(request) {
+  if (typeof window === 'undefined') return request;
+  const requests = [request, ...getRequests()];
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
+  return request;
+}

@@ -1,21 +1,28 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUpRight, Boxes, Building2, Cpu, Database, Mail, MonitorCog, Moon, Network, Plus, Store, Sun, UserRoundPlus } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowDown, ArrowUpRight, Boxes, Building2, ClipboardCheck, Cpu, Database, KeyRound, LifeBuoy, Mail, MonitorCog, Moon, Network, Plus, ShieldAlert, Store, Sun, UserRoundMinus, UserRoundPlus } from 'lucide-react';
 import lightLogo from './wnix-logo.png';
 import darkLogo from './Red emblem with bold TEMPSENS logo.png';
-import { formLinks } from './config/forms';
 import instagramIcon from './assets/social/instagram.svg';
 import linkedinIcon from './assets/social/linkedin.svg';
 import xIcon from './assets/social/x.svg';
 import facebookIcon from './assets/social/facebook.svg';
 import youtubeIcon from './assets/social/youtube.svg';
+import PortalNav from './PortalNav';
 
 const modules = [
-  { number: '01', type: 'SAP', title: 'SAP User Add Form', description: 'Create and manage SAP user access', formUrl: formLinks.sapUser, icon: UserRoundPlus, explanation: 'Add a new SAP user and prepare the access details your IT team needs to provision the right account.' },
-  { number: '02', type: 'SAP', title: 'SAP Customer Add Form', description: 'Create and manage SAP customer records', formUrl: formLinks.sapCustomer, icon: Building2, explanation: 'Capture customer identity, commercial, and address information for a new SAP customer record.' },
-  { number: '03', type: 'SAP', title: 'SAP Vendor Add Form', description: 'Create and manage SAP vendor records', formUrl: formLinks.sapVendor, icon: Store, explanation: 'Submit vendor details and supporting data for review and SAP setup.' },
-  { number: '04', type: 'SAP', title: 'SAP Material Add Form', description: 'Create and manage SAP material records', formUrl: formLinks.sapMaterial, icon: Boxes, explanation: 'Request a material master record with the details required by SAP.' },
+  { number: 'F-01', type: 'SAP', title: 'SAP User Creation Request Form', description: 'Create a new SAP user account', slug: 'sap-user', icon: UserRoundPlus, explanation: 'Create a new SAP User ID and document the access, approvals, and employee details required by IT.' },
+  { number: 'F-03', type: 'SAP', title: 'SAP Customer Add Request Form', description: 'Create a new SAP customer record', slug: 'sap-customer', icon: Building2, explanation: 'Capture customer identity, commercial, tax, and address information for a new SAP customer record.' },
+  { number: 'F-10', type: 'SAP', title: 'SAP Vendor Add Request Form', description: 'Create a new SAP vendor record', slug: 'sap-vendor', icon: Store, explanation: 'Submit vendor details and supporting data for review and SAP setup.' },
+  { number: 'F-09', type: 'SAP', title: 'SAP Material Add Request Form', description: 'Create a new SAP material record', slug: 'sap-material', icon: Boxes, explanation: 'Request a material master record with the details required by SAP.' },
+  { number: 'F-02', type: 'SAP', title: 'SAP User Master Data Change Request Form', description: 'Change an existing SAP user record', slug: 'sap-user-change', icon: UserRoundPlus, explanation: 'Request an approved change to an existing SAP user master record.' },
+  { number: 'F-04', type: 'SAP', title: 'SAP Authorization Issue / Access Error Request Form', description: 'Report SAP access and authorization issues', slug: 'sap-authorization', icon: ShieldAlert, explanation: 'Report an SAP authorization issue or access error for investigation by IT and the SAP team.' },
+  { number: 'F-05', type: 'SAP', title: 'SAP Employee Exit / User Deactivation & Replacement Form', description: 'Deactivate or replace an SAP user', slug: 'sap-exit', icon: UserRoundMinus, explanation: 'Request SAP user deactivation or replacement when an employee exits or changes role.' },
+  { number: 'F-06', type: 'SAP', title: 'SAP User Account Support Request Form', description: 'Get help with an SAP user account', slug: 'sap-account-support', icon: LifeBuoy, explanation: 'Ask IT Operations for help with an SAP account or login-related support request.' },
+  { number: 'F-07', type: 'SAP', title: 'SAP Temporary / Emergency Access Request Form', description: 'Request time-bound SAP access', slug: 'sap-emergency-access', icon: KeyRound, explanation: 'Request temporary or emergency SAP access with an approver and defined time window.' },
+  { number: 'F-08', type: 'SAP', title: 'SAP Periodic User Access Review / Revalidation Form', description: 'Review and revalidate SAP access', slug: 'sap-access-review', icon: ClipboardCheck, explanation: 'Review existing SAP access and record the decision to retain, change, or remove it.' },
 ];
 const filterOptions = ['All', 'SAP', 'Hardware', 'Software', 'Network'];
 const supportAreas = [{ title: 'Hardware', description: 'Devices, peripherals, and workplace equipment', icon: Cpu }, { title: 'Software', description: 'Applications, access, and technical issues', icon: MonitorCog }, { title: 'Network', description: 'Connectivity, infrastructure, and availability', icon: Network }, { title: 'SAP', description: 'Master data, access, and SAP operations', icon: Database }];
@@ -69,10 +76,10 @@ export default function App() {
   useEffect(() => { const prevent = (event) => event.preventDefault(); const keydown = (event) => { if ((event.ctrlKey || event.metaKey) && ['c', 'x', 'insert'].includes(event.key.toLowerCase())) event.preventDefault(); }; document.addEventListener('copy', prevent); document.addEventListener('cut', prevent); document.addEventListener('contextmenu', prevent); document.addEventListener('dragstart', prevent); document.addEventListener('keydown', keydown); return () => { document.removeEventListener('copy', prevent); document.removeEventListener('cut', prevent); document.removeEventListener('contextmenu', prevent); document.removeEventListener('dragstart', prevent); document.removeEventListener('keydown', keydown); }; }, []);
 
   function toggleTheme() { const next = !dark; setDark(next); setThemePreference(next ? 'dark' : 'light'); window.localStorage.setItem('tempsens-theme-preference', next ? 'dark' : 'light'); }
-  function handleModuleSelect(item) { const url = item.formUrl?.trim(); setFormState({ module: item.title, status: 'loading' }); if (!url) { window.setTimeout(() => setFormState({ module: item.title, status: 'unconfigured' }), 250); return; } window.open(url, '_blank', 'noopener,noreferrer'); setFormState({ module: item.title, status: 'success' }); }
+  function handleModuleSelect(item) { setFormState({ module: item.title, status: 'loading' }); window.location.assign(`/forms/${item.slug}`); }
 
   return <div className="app-shell">
-    <header className="topbar"><Logo dark={dark} /><div className="topbar__right"><span className="topbar__label">SERVICE MANAGEMENT PLATFORM <span className="topbar__dot" /></span><ThemeToggle dark={dark} onToggle={toggleTheme} /></div></header>
+    <PortalNav dark={dark} onToggle={toggleTheme} />
     <main className="main-content"><section className="intro"><p className="eyebrow">IT SERVICE DESK <span /> 01</p><h1>Welcome back</h1><p className="intro__copy">Your single starting point for IT, SAP, hardware, software, and network support forms.</p><button className="raise-ticket" type="button" onClick={raiseTicket}><Plus size={17} /> Raise a ticket</button></section>
       <section className="notice-grid" aria-label="Security and FAQ notices"><article className="notice-card" id="security-notice"><p className="eyebrow">SECURITY NOTICE <span /></p><p>Never provide passwords, MFA codes, SAP credentials, API keys, or authentication tokens in a service request.</p></article><article className="notice-card notice-card--faq"><p className="eyebrow">HAVE A QUESTION? <span /></p><p>Find quick answers about using the service forms and contacting IT Operations.</p><button className="faq-button" type="button" onClick={openFaq}>Open FAQ <ArrowDown size={15} /></button></article></section>
       <section className={`modules ${formsHighlighted ? 'forms-highlighted' : ''}`} id="forms-section" aria-labelledby="modules-title"><div className="section-heading"><h2 id="modules-title">Find the right form</h2><span className="section-heading__line" /><span className="module-count">{filteredModules.length} available</span></div><div className="filter-row"><span className="filter-label">Filter by type</span><div className="filter-options">{filterOptions.map((option) => <button className={`filter-button ${filter === option ? 'is-active' : ''}`} key={option} type="button" onClick={() => setFilter(option)}>{option}</button>)}</div></div>{filteredModules.length ? <div className="module-grid">{filteredModules.map((item) => <ModuleCard key={item.number} item={item} onSelect={handleModuleSelect} isLoading={formState.module === item.title && formState.status === 'loading'} />)}</div> : <div className="empty-filter"><p>No {filter.toLowerCase()} forms are available yet.</p><span>Contact IT Operations to request a new service form.</span></div>}<p className={`status-message status-message--${formState.status}`} role="status" aria-live="polite">{formState.status === 'success' && `${formState.module} opened in a new tab.`}{formState.status === 'unconfigured' && `${formState.module} is not configured yet. Contact IT Operations for access.`}</p></section>
