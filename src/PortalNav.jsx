@@ -2,21 +2,36 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { PublicClientApplication } from '@azure/msal-browser';
 import { BarChart3, ClipboardList, Home, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useCurrentUser } from './AuthGate';
-import { getServiceHealth } from './requestStore';
+import { getServiceHealth, getUserFromApi } from './requestStore';
 import lightLogo from './wnix-logo.png';
 import darkLogo from './Red emblem with bold TEMPSENS logo.png';
 
 export default function PortalNav({ dark = false, onToggle }) {
   const [localDark, setLocalDark] = useState(false);
+  const [fallbackUser, setFallbackUser] = useState(null);
+  const [servicesHealthy, setServicesHealthy] = useState(null);
+  const contextUser = useCurrentUser();
+  const user = contextUser || fallbackUser;
   const isDark = onToggle ? dark : localDark;
-  const user = useCurrentUser();
-    const [servicesHealthy, setServicesHealthy] = useState(null);
-    useEffect(() => { let active = true; getServiceHealth().then((services) => { if (active) setServicesHealthy(services.every((service) => service.healthy)); }); return () => { active = false; }; }, []);
+
   useEffect(() => { if (onToggle) return; const saved = window.localStorage.getItem('tempsens-theme-preference'); setLocalDark(saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)); }, [onToggle]);
   useEffect(() => { if (!onToggle) document.documentElement.dataset.theme = localDark ? 'dark' : 'light'; }, [localDark, onToggle]);
+  useEffect(() => { let active = true; getServiceHealth().then((services) => { if (active) setServicesHealthy(services.every((service) => service.healthy)); }); return () => { active = false; }; }, []);
+  useEffect(() => {
+    if (contextUser) return undefined;
+    let active = true;
+    const testBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
+    if (testBypass) { getUserFromApi(process.env.NEXT_PUBLIC_TEST_USER_ID || 'TEST-004').then((testUser) => { if (active) setFallbackUser({ ...testUser, source: 'test' }); }).catch(() => {}); return () => { active = false; }; }
+    if (!process.env.NEXT_PUBLIC_AZURE_CLIENT_ID || !process.env.NEXT_PUBLIC_AZURE_TENANT_ID) return () => { active = false; };
+    const msal = new PublicClientApplication({ auth: { clientId: process.env.NEXT_PUBLIC_AZURE_CLIENT_ID, authority: `https://login.microsoftonline.com/${process.env.NEXT_PUBLIC_AZURE_TENANT_ID}` } });
+    msal.initialize().then(() => { const account = msal.getAllAccounts()[0]; if (active && account) setFallbackUser({ id: account.localAccountId, displayName: account.name || account.username, email: account.username, roles: [], permissions: [], source: 'microsoft' }); }).catch(() => {});
+    return () => { active = false; };
+  }, [contextUser]);
+
   function toggleTheme() { if (onToggle) { onToggle(); return; } const next = !localDark; setLocalDark(next); window.localStorage.setItem('tempsens-theme-preference', next ? 'dark' : 'light'); }
-  return <header className="topbar"><Link className="portal-brand" href="/"><img src={(isDark ? darkLogo : lightLogo).src} alt="Tempsens" /></Link><nav className="topnav" aria-label="Primary navigation"><Link className="topnav__link" href="/"><Home size={18} />Home</Link><Link className="topnav__link" href="/dashboard"><BarChart3 size={18} />Dashboard</Link><Link className="topnav__link" href="/requests"><ClipboardList size={18} />Request tracker</Link></nav>{user && <div className="user-identity" title={user.email}><ShieldCheck size={18} /><span><strong>{user.displayName}</strong><small>{user.testId || user.id || user.email}</small></span></div>}<button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={isDark ? 'Use light mode' : 'Use dark mode'}><span className="theme-toggle__icon">{isDark ? <Sun size={19} /> : <Moon size={19} />}</span><span>{isDark ? 'Light mode' : 'Dark mode'}</span></button></header>;
+
   return <header className="topbar"><Link className="portal-brand" href="/"><img src={(isDark ? darkLogo : lightLogo).src} alt="Tempsens" /></Link><nav className="topnav" aria-label="Primary navigation"><Link className="topnav__link" href="/"><Home size={18} />Home</Link><Link className="topnav__link" href="/dashboard"><BarChart3 size={18} />Dashboard</Link><Link className="topnav__link" href="/requests"><ClipboardList size={18} />Request tracker</Link></nav>{user && <div className="user-identity" title={user.email}><ShieldCheck size={18} /><span><strong>{user.displayName}</strong><small>{user.testId || user.id || user.email}</small></span></div>}<span className={`service-health ${servicesHealthy === false ? 'is-down' : ''}`} title={servicesHealthy === null ? 'Checking services' : servicesHealthy ? 'All services healthy' : 'A service is unavailable'} aria-label={servicesHealthy === null ? 'Checking services' : servicesHealthy ? 'All services healthy' : 'A service is unavailable'} /><button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={isDark ? 'Use light mode' : 'Use dark mode'}><span className="theme-toggle__icon">{isDark ? <Sun size={19} /> : <Moon size={19} />}</span><span>{isDark ? 'Light mode' : 'Dark mode'}</span></button></header>;
 }
