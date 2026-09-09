@@ -8,6 +8,7 @@ FastAPI microservices included in the frontend repository on the `test/current-p
 cd backend
 uv venv .venv
 uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+Copy-Item .env.example .env
 ```
 
 If PowerShell blocks activation, run services directly with the environment Python.
@@ -19,6 +20,14 @@ If PowerShell blocks activation, run services directly with the environment Pyth
 .\.venv\Scripts\python.exe -m uvicorn services.identity_service:app --reload --port 8001
 ```
 
+MongoDB must be running at the `MONGODB_URL` in `.env`. Seed the five test identities explicitly when the database is available:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\seed_test_users.py
+```
+
+The seed fixture creates `TEST-001` through `TEST-005` with requester, approver, agent, admin, and mixed-role scenarios. It is idempotent and does not create passwords or authentication tokens.
+
 The request service owns request creation, status changes, and WebSocket events at `/ws/requests`. The identity service validates that a `@tempsens.com` user has the supplied role and that role grants the requested permission at `POST /api/identity/validate-role`.
 
-This branch uses in-memory adapters for now. Replace them with persistent storage and Microsoft Graph/Entra identity data before production use.
+MongoDB stores requests in `requests` and identity records in `users`. The role catalog remains service-owned and the identity service checks both assigned roles and role permissions. Replace the test identity fixture with Microsoft Graph/Entra-backed identity data before production use.

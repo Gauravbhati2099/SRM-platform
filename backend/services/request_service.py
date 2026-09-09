@@ -1,10 +1,15 @@
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from collections.abc import AsyncIterator
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 
+from .database import mongo_lifespan
 from .models import ServiceRequest, ServiceRequestCreate, StatusUpdate
+from .repositories import RequestRepository, ensure_indexes
+from .settings import get_settings
 
 
 class RequestEventBroker:
@@ -30,22 +35,29 @@ class RequestEventBroker:
             self.unsubscribe(subscriber)
 
 
-app = FastAPI(title="Tempsens Request Service", version="0.1.0")
+@asynccontextmanager
+async def service_lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async with mongo_lifespan():
+        await ensure_indexes()
+        yield
+
+
+app = FastAPI(title="Tempsens Request Service", version="0.1.0", lifespan=service_lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=get_settings().allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["*"],
 )
 
-requests: dict[str, ServiceRequest] = {}
 event_broker = RequestEventBroker()
+request_repository = RequestRepository()
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "request-service"}
+    return {"status": "ok", "service": "request-service", "database": get_settings().mongodb_database}
 
 
 @app.websocket("/ws/requests")
@@ -61,16 +73,13 @@ async def request_events(websocket: WebSocket) -> None:
 
 
 @app.get("/api/requests", response_model=list[ServiceRequest])
-def list_requests(request_status: str | None = Query(default=None, alias="status")) -> list[ServiceRequest]:
-    values = list(requests.values())
-    if request_status:
-        values = [request for request in values if request.status == request_status]
-    return sorted(values, key=lambda request: request.submittedAt, reverse=True)
+async def list_requests(request_status: str | None = Query(default=None, alias="status")) -> list[ServiceRequest]:
+    return await request_repository.list(request_status)  # type: ignore[arg-type]
 
 
 @app.get("/api/requests/{request_id}", response_model=ServiceRequest)
-def get_request(request_id: str) -> ServiceRequest:
-    request = requests.get(request_id)
+async def get_request(request_id: str) -> ServiceRequest:
+    request = await request_repository.get(request_id)
     if request is None:
         raise HTTPException(status_code=404, detail="Request not found")
     return request
@@ -87,17 +96,18 @@ async def create_request(payload: ServiceRequestCreate) -> ServiceRequest:
         submittedAt=datetime.now(timezone.utc),
         details=payload.details,
     )
-    requests[request.id] = request
+    await request_repository.create(request)
     await event_broker.publish("request.created", request)
     return request
 
 
 @app.patch("/api/requests/{request_id}", response_model=ServiceRequest)
 async def update_request_status(request_id: str, payload: StatusUpdate) -> ServiceRequest:
-    request = requests.get(request_id)
+    request = await request_repository.get(request_id)
     if request is None:
         raise HTTPException(status_code=404, detail="Request not found")
-    updated_request = request.model_copy(update={"status": payload.status})
-    requests[request_id] = updated_request
+    updated_request = await request_repository.update_status(request_id, payload.status)
+    if updated_request is None:
+        raise HTTPException(status_code=404, detail="Request not found")
     await event_broker.publish("request.status_changed", updated_request)
     return updated_request

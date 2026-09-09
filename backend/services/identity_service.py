@@ -1,7 +1,13 @@
+from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .database import mongo_lifespan
 from .models import RoleCheck, RoleCheckResult, RoleName
+from .repositories import IdentityRepository
+from .settings import get_settings
 
 
 ROLE_PERMISSIONS: dict[RoleName, set[str]] = {
@@ -11,15 +17,18 @@ ROLE_PERMISSIONS: dict[RoleName, set[str]] = {
     "admin": {"request:read", "request:update_status", "request:manage_roles"},
 }
 
-USER_ROLES: dict[str, set[RoleName]] = {
-    "gaurav.singh@tempsens.com": {"admin", "agent"},
-    "it-ops@tempsens.com": {"agent", "approver"},
-}
+identity_repository = IdentityRepository()
 
-app = FastAPI(title="Tempsens Identity Service", version="0.1.0")
+
+@asynccontextmanager
+async def service_lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async with mongo_lifespan():
+        yield
+
+app = FastAPI(title="Tempsens Identity Service", version="0.1.0", lifespan=service_lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=get_settings().allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
@@ -32,8 +41,8 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/identity/validate-role", response_model=RoleCheckResult)
-def validate_role(payload: RoleCheck) -> RoleCheckResult:
-    assigned_roles = USER_ROLES.get(payload.email, set())
+async def validate_role(payload: RoleCheck) -> RoleCheckResult:
+    assigned_roles = await identity_repository.assigned_roles(payload.email)
     role_is_assigned = payload.role in assigned_roles
     permission_is_granted = payload.permission in ROLE_PERMISSIONS[payload.role]
     valid = role_is_assigned and permission_is_granted
