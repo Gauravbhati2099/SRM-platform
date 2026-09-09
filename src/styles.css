@@ -83,6 +83,7 @@ button { font: inherit; }
 .user-details { position: absolute; z-index: 5; top: calc(100% + 12px); right: 0; width: 260px; padding: 15px; display: grid; gap: 8px; border: 1px solid var(--line); color: var(--muted); background: var(--panel); box-shadow: 0 14px 30px rgba(31,31,25,.14); font-size: 11px; }
 .user-details strong { overflow: hidden; color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .user-details small { color: var(--accent); font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.user-signout { margin-top: 4px; padding: 8px 0 0; display: inline-flex; align-items: center; gap: 7px; border: 0; border-top: 1px solid var(--line); color: var(--accent-hot); background: transparent; cursor: pointer; font-size: 11px; font-weight: 800; }
 .service-health { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #38a169; box-shadow: 0 0 0 3px rgba(56,161,105,.14); }
 .service-health.is-down { background: var(--accent-hot); box-shadow: 0 0 0 3px rgba(240,74,68,.14); }
 
