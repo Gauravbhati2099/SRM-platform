@@ -211,6 +211,18 @@ h1 em { color: var(--accent-hot); font-style: normal; }
 .login-domain { margin: 18px 0 0; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
 .login-domain svg { color: var(--accent-hot); }.login-domain strong { color: var(--ink); }
 .login-status { margin: 22px 0 0; color: var(--accent-hot); font-size: 12px; line-height: 1.5; }
+.test-user-picker { margin-top: 26px; text-align: left; }
+.test-user-picker > span { display: block; font-size: 13px; font-weight: 800; }
+.test-user-picker > p { margin: 5px 0 12px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.test-user-list { display: grid; gap: 8px; max-height: 210px; overflow-y: auto; padding-right: 3px; }
+.test-user-option { display: flex; align-items: center; gap: 10px; min-height: 57px; padding: 9px 10px; border: 1px solid var(--line); cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.test-user-option:hover, .test-user-option:has(input:focus-visible) { border-color: var(--ink); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.test-user-option.is-selected { border-color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.test-user-option input { position: absolute; opacity: 0; pointer-events: none; }
+.test-user-avatar { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: var(--ink); color: var(--canvas); font-size: 13px; font-weight: 800; }
+.test-user-option strong, .test-user-option small { display: block; }
+.test-user-option strong { font-size: 12px; }
+.test-user-option small { margin-top: 3px; color: var(--muted); font-size: 10px; }
 .auth-loading { min-height: 100vh; display: grid; place-items: center; color: var(--muted); background: var(--canvas); font-size: 13px; }
 
 .native-form-page { min-height: 100vh; padding: 34px 6.3vw 70px; background: radial-gradient(circle at 82% 13%, rgba(245,166,35,.1), transparent 25%), var(--canvas); }

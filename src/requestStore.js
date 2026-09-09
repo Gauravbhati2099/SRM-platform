@@ -57,6 +57,13 @@ export async function getUserByEmailFromApi(email) {
   return response.json();
 }
 
+export async function getTestUsersFromApi() {
+  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
+  const response = await fetch(`${identityApiUrl}/api/identity/test-users`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Test users unavailable');
+  return response.json();
+}
+
 export async function getServiceHealth() {
   const services = [
     ['request-service', `${API_URL}/health/ready`],

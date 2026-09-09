@@ -49,6 +49,8 @@ async def readiness() -> dict[str, str]:
 
 @app.get("/api/identity/users/{test_id}", response_model=UserDetails)
 async def get_user(test_id: str) -> UserDetails:
+    if get_settings().app_environment != "development":
+        raise HTTPException(status_code=404, detail="Test identities are not available")
     user = await identity_repository.get_user(test_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -61,6 +63,13 @@ async def get_user_by_email(email: str = Query(min_length=3, max_length=254)) ->
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user
+
+
+@app.get("/api/identity/test-users", response_model=list[UserDetails])
+async def list_test_users() -> list[UserDetails]:
+    if get_settings().app_environment != "development":
+        raise HTTPException(status_code=404, detail="Test users are not available")
+    return await identity_repository.list_test_users()
 
 
 @app.post("/api/identity/validate-role", response_model=RoleCheckResult)

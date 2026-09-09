@@ -4,9 +4,10 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { PublicClientApplication } from '@azure/msal-browser';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import logo from './wnix-logo.png';
-import { getUserByEmailFromApi, getUserFromApi } from './requestStore';
+import { getTestUsersFromApi, getUserByEmailFromApi, getUserFromApi } from './requestStore';
 
 const allowedDomain = '@tempsens.com';
+const testSessionKey = 'tempsens-test-user-id';
 const UserContext = createContext(null);
 
 export function useCurrentUser() { return useContext(UserContext); }
@@ -33,8 +34,19 @@ function MicrosoftMark() {
 export function LoginPage({ message = '' }) {
   const [status, setStatus] = useState(message);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [testUsers, setTestUsers] = useState([]);
+  const [selectedTestId, setSelectedTestId] = useState('');
   const configured = Boolean(process.env.NEXT_PUBLIC_AZURE_CLIENT_ID && process.env.NEXT_PUBLIC_AZURE_TENANT_ID);
   const devBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
+
+  useEffect(() => {
+    if (!devBypass) return undefined;
+    setSelectedTestId(window.localStorage.getItem(testSessionKey) || process.env.NEXT_PUBLIC_TEST_USER_ID || '');
+    getTestUsersFromApi()
+      .then(setTestUsers)
+      .catch(() => setStatus('Test identities could not be loaded. Start the identity service and try again.'));
+    return undefined;
+  }, [devBypass]);
 
   useEffect(() => {
     if (!configured) return undefined;
@@ -44,7 +56,10 @@ export function LoginPage({ message = '' }) {
     async function completeSignIn() {
       await msal.initialize();
       await msal.handleRedirectPromise();
-      const account = msal.getAllAccounts()[0];
+      let account = msal.getAllAccounts()[0];
+      if (!account) {
+        try { await msal.ssoSilent({ scopes: ['openid', 'profile', 'email'] }); account = msal.getAllAccounts()[0]; } catch { /* Redirect sign-in remains available. */ }
+      }
       if (isAllowedAccount(account)) {
         window.location.replace('/');
       } else if (account) {
@@ -60,7 +75,19 @@ export function LoginPage({ message = '' }) {
 
   async function signIn() {
     if (devBypass) {
-      window.location.replace('/');
+      setIsSigningIn(true);
+      setStatus('Checking test identity...');
+      try {
+        // A localStorage value is not authentication: re-check the selected
+        // development identity before allowing the local test session.
+        await getUserFromApi(selectedTestId);
+        window.localStorage.setItem(testSessionKey, selectedTestId);
+        window.location.replace('/');
+      } catch {
+        window.localStorage.removeItem(testSessionKey);
+        setStatus('That test identity is no longer available. Choose another account.');
+        setIsSigningIn(false);
+      }
       return;
     }
 
@@ -73,6 +100,10 @@ export function LoginPage({ message = '' }) {
     setStatus('Opening Microsoft sign-in...');
     const msal = new PublicClientApplication(getMsalConfig());
     await msal.initialize();
+    try {
+      const silentResult = await msal.ssoSilent({ scopes: ['openid', 'profile', 'email'] });
+      if (isAllowedAccount(silentResult.account)) { window.location.replace('/'); return; }
+    } catch { /* Redirect is the fallback when no Microsoft session is available. */ }
     await msal.loginRedirect({ scopes: ['openid', 'profile', 'email'], prompt: 'select_account' });
   }
 
@@ -82,12 +113,23 @@ export function LoginPage({ message = '' }) {
       <p className="eyebrow">IT SERVICE DESK <span /></p>
       <h1 id="login-title">Sign in to continue.</h1>
       <p className="login-copy">Use your Tempsens Microsoft account to access internal service forms and support resources.</p>
-      <button className="microsoft-button" type="button" onClick={signIn} disabled={isSigningIn}>
+      {devBypass && <div className="test-user-picker" role="group" aria-labelledby="test-user-title">
+        <span id="test-user-title">Choose an account</span>
+        <p>Development identities only. No password is used or stored.</p>
+        <div className="test-user-list">
+          {testUsers.map((testUser) => <label className={`test-user-option${selectedTestId === testUser.testId ? ' is-selected' : ''}`} key={testUser.testId}>
+            <input type="radio" name="test-user" value={testUser.testId} checked={selectedTestId === testUser.testId} onChange={(event) => setSelectedTestId(event.target.value)} />
+            <span className="test-user-avatar" aria-hidden="true">{(testUser.displayName || testUser.testId).slice(0, 1).toUpperCase()}</span>
+            <span><strong>{testUser.displayName}</strong><small>{testUser.email} · {testUser.testId}</small></span>
+          </label>)}
+        </div>
+      </div>}
+      <button className="microsoft-button" type="button" onClick={signIn} disabled={isSigningIn || (devBypass && !selectedTestId)}>
         <MicrosoftMark />
-        <span>{isSigningIn ? 'Connecting...' : devBypass ? 'Enter test portal' : 'Sign in with Microsoft'}</span>
+        <span>{isSigningIn ? 'Connecting...' : devBypass ? 'Continue' : 'Sign in with Microsoft'}</span>
         <ArrowRight size={17} />
       </button>
-      <p className="login-domain"><LockKeyhole size={14} /> Only <strong>@tempsens.com</strong> accounts are permitted.</p>
+      <p className="login-domain"><LockKeyhole size={14} /> {devBypass ? 'Available only in local development.' : <>Only <strong>@tempsens.com</strong> accounts are permitted.</>}</p>
       {status && <p className="login-status" role="alert">{status}</p>}
     </section>
   </main>;
@@ -101,8 +143,17 @@ export default function AuthGate({ children }) {
   useEffect(() => {
     let active = true;
     if (devBypass) {
-      const testId = process.env.NEXT_PUBLIC_TEST_USER_ID || 'TEST-004';
-      getUserFromApi(testId).then((testUser) => { if (active) { setUser({ ...testUser, source: 'test' }); setState('authenticated'); } }).catch(() => { if (active) { setUser({ testId, displayName: 'Test user', email: 'test@tempsens.com', roles: [], permissions: [], source: 'test' }); setState('authenticated'); } });
+      const testId = window.localStorage.getItem(testSessionKey);
+      if (!testId) {
+        window.location.replace('/login');
+        return () => { active = false; };
+      }
+      getUserFromApi(testId)
+        .then((testUser) => { if (active) { setUser({ ...testUser, source: 'test' }); setState('authenticated'); } })
+        .catch(() => {
+          window.localStorage.removeItem(testSessionKey);
+          window.location.replace('/login');
+        });
       return () => { active = false; };
     }
     const msal = new PublicClientApplication(getMsalConfig());
@@ -115,7 +166,10 @@ export default function AuthGate({ children }) {
 
       await msal.initialize();
       await msal.handleRedirectPromise();
-      const account = msal.getAllAccounts()[0];
+      let account = msal.getAllAccounts()[0];
+      if (!account) {
+        try { const silentResult = await msal.ssoSilent({ scopes: ['openid', 'profile', 'email'] }); account = silentResult.account; } catch { /* Login page handles the interactive fallback. */ }
+      }
       if (isAllowedAccount(account)) {
         const accountUser = { id: account.localAccountId, displayName: account.name || account.username, email: account.username, roles: [], permissions: [], source: 'microsoft' };
         if (active) setUser(accountUser);
@@ -133,7 +187,7 @@ export default function AuthGate({ children }) {
   }, [devBypass]);
 
   async function signOut() {
-    if (devBypass) { window.location.replace('/login'); return; }
+    if (devBypass) { window.localStorage.removeItem(testSessionKey); window.location.replace('/login'); return; }
     const msal = new PublicClientApplication(getMsalConfig());
     await msal.initialize();
     await msal.logoutRedirect({ account: msal.getAllAccounts()[0], postLogoutRedirectUri: '/login' });

@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    app_environment: str = "development"
     mongodb_url: str = "mongodb://127.0.0.1:27017"
     mongodb_database: str = "tempsens_srm"
     mongodb_server_selection_timeout_ms: int = 2000
