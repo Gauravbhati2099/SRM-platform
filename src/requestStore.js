@@ -50,6 +50,13 @@ export async function getUserFromApi(testId) {
   return response.json();
 }
 
+export async function getUserByEmailFromApi(email) {
+  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
+  const response = await fetch(`${identityApiUrl}/api/identity/user-by-email?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Identity profile unavailable');
+  return response.json();
+}
+
 export async function getServiceHealth() {
   const services = [
     ['request-service', `${API_URL}/health/ready`],

@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import mongo, mongo_lifespan
@@ -50,6 +50,14 @@ async def readiness() -> dict[str, str]:
 @app.get("/api/identity/users/{test_id}", response_model=UserDetails)
 async def get_user(test_id: str) -> UserDetails:
     user = await identity_repository.get_user(test_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+@app.get("/api/identity/user-by-email", response_model=UserDetails)
+async def get_user_by_email(email: str = Query(min_length=3, max_length=254)) -> UserDetails:
+    user = await identity_repository.get_user_by_email(email.strip().lower())
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user

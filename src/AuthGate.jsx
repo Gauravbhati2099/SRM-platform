@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { PublicClientApplication } from '@azure/msal-browser';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import logo from './wnix-logo.png';
-import { getUserFromApi } from './requestStore';
+import { getUserByEmailFromApi, getUserFromApi } from './requestStore';
 
 const allowedDomain = '@tempsens.com';
 const UserContext = createContext(null);
@@ -117,7 +117,9 @@ export default function AuthGate({ children }) {
       await msal.handleRedirectPromise();
       const account = msal.getAllAccounts()[0];
       if (isAllowedAccount(account)) {
-        if (active) setUser({ id: account.localAccountId, displayName: account.name || account.username, email: account.username, roles: [], permissions: [], source: 'microsoft' });
+        const accountUser = { id: account.localAccountId, displayName: account.name || account.username, email: account.username, roles: [], permissions: [], source: 'microsoft' };
+        if (active) setUser(accountUser);
+        getUserByEmailFromApi(account.username).then((profile) => { if (active) setUser({ ...accountUser, ...profile, source: 'microsoft' }); }).catch(() => {});
         if (active) setState('authenticated');
         return;
       }
@@ -130,6 +132,13 @@ export default function AuthGate({ children }) {
     return () => { active = false; };
   }, [devBypass]);
 
-  if (state === 'authenticated') return <UserContext.Provider value={user}>{children}</UserContext.Provider>;
+  async function signOut() {
+    if (devBypass) { window.location.replace('/login'); return; }
+    const msal = new PublicClientApplication(getMsalConfig());
+    await msal.initialize();
+    await msal.logoutRedirect({ account: msal.getAllAccounts()[0], postLogoutRedirectUri: '/login' });
+  }
+
+  if (state === 'authenticated') return <UserContext.Provider value={user ? { ...user, signOut } : null}>{children}</UserContext.Provider>;
   return <main className="auth-loading" aria-live="polite">Checking your Tempsens account...</main>;
 }

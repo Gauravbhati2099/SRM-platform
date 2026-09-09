@@ -40,3 +40,7 @@ class IdentityRepository:
     async def get_user(self, test_id: str) -> UserDetails | None:
         document = await self.collection.find_one({"testId": test_id}, {"_id": 0})
         return UserDetails.model_validate(document) if document else None
+
+    async def get_user_by_email(self, email: str) -> UserDetails | None:
+        document = await self.collection.find_one({"email": email}, {"_id": 0})
+        return UserDetails.model_validate(document) if document else None
