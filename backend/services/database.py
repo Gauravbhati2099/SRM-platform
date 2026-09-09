@@ -78,6 +78,33 @@ COLLECTION_VALIDATORS = {
             },
         }
     },
+    "form_catalog": {
+        "$jsonSchema": {
+            "bsonType": "object",
+            "required": ["formId", "slug", "title", "category", "active"],
+            "properties": {
+                "formId": {"bsonType": "string"},
+                "slug": {"bsonType": "string"},
+                "title": {"bsonType": "string"},
+                "category": {"bsonType": "string"},
+                "active": {"bsonType": "bool"},
+            },
+        }
+    },
+    "audit_logs": {
+        "$jsonSchema": {
+            "bsonType": "object",
+            "required": ["eventId", "requestId", "action", "actorUserId", "actorRole", "timestamp"],
+            "properties": {
+                "eventId": {"bsonType": "string"},
+                "requestId": {"bsonType": "string"},
+                "action": {"bsonType": "string"},
+                "actorUserId": {"bsonType": "string"},
+                "actorRole": {"enum": ["requester", "approver", "agent", "admin"]},
+                "timestamp": {"bsonType": "date"},
+            },
+        }
+    },
 }
 
 
@@ -98,6 +125,9 @@ async def initialize_database() -> None:
     await database["users"].create_index("email", unique=True)
     await database["users"].create_index("testId", unique=True)
     await database["role_events"].create_index("createdAt")
+    await database["form_catalog"].create_index("slug", unique=True)
+    await database["audit_logs"].create_index("eventId", unique=True)
+    await database["audit_logs"].create_index([("requestId", 1), ("timestamp", 1)])
 
 
 @asynccontextmanager
