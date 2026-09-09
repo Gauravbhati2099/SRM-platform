@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Clock3, FileCheck2, FileClock, FileX2 } from 'lucide-react';
 import PortalNav from '../../src/PortalNav';
-import { getRequests } from '../../src/requestStore';
+import { getRequests, subscribeToRequestUpdates } from '../../src/requestStore';
 
 const formNames = ['SAP User Creation', 'Customer Add', 'Vendor Add', 'Material Add', 'User Data Change', 'Authorization Issue', 'Employee Exit', 'Account Support', 'Emergency Access', 'Access Review'];
 const statuses = ['Submitted', 'In progress', 'Completed', 'Rejected'];
@@ -16,7 +16,15 @@ function BarChart({ values, labels }) {
 
 export default function DashboardPage() {
   const [requests, setRequests] = useState([]);
-  useEffect(() => { setRequests(getRequests()); }, []);
+  useEffect(() => {
+    setRequests(getRequests());
+    return subscribeToRequestUpdates((updatedRequest) => {
+      setRequests((current) => {
+        const exists = current.some((request) => request.id === updatedRequest.id);
+        return exists ? current.map((request) => request.id === updatedRequest.id ? { ...request, ...updatedRequest } : request) : [updatedRequest, ...current];
+      });
+    });
+  }, []);
   const statusCounts = statuses.map((status) => requests.filter((request) => request.status === status).length);
   const formCounts = formNames.map((name) => requests.filter((request) => request.title.toLowerCase().includes(name.toLowerCase())).length);
   const completed = requests.filter((request) => request.completedAt && request.durationHours != null);

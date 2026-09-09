@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'tempsens-service-requests';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 const DEMO_REQUESTS = [
   { id: 'TS-F01-2401', title: 'SAP User Creation Request Form', category: 'SAP', status: 'Completed', submittedAt: '2026-08-04T09:15:00.000Z', completedAt: '2026-08-04T14:45:00.000Z', durationHours: 5.5, demo: true },
@@ -34,4 +35,36 @@ export function saveRequest(request) {
   const requests = [request, ...getRequests()];
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
   return request;
+}
+
+export async function createRequest(request) {
+  const response = await fetch(`${API_URL}/api/requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: request.title,
+      category: request.category,
+      slug: request.slug,
+      details: request.details || {},
+    }),
+  });
+  if (!response.ok) throw new Error('Request could not be submitted');
+  return response.json();
+}
+
+export function subscribeToRequestUpdates(onRequest) {
+  if (typeof window === 'undefined' || !window.WebSocket) return () => {};
+  const socketUrl = API_URL.replace(/^http/, 'ws') + '/ws/requests';
+  const socket = new window.WebSocket(socketUrl);
+  socket.onmessage = (event) => {
+    try {
+      const message = JSON.parse(event.data);
+      if (!message.request) return;
+      saveRequest(message.request);
+      onRequest(message.request);
+    } catch {
+      // Ignore malformed events and keep the tracker usable.
+    }
+  };
+  return () => socket.close();
 }

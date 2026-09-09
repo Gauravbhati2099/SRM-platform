@@ -4,7 +4,7 @@ import { use, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, Send } from 'lucide-react';
 import AuthGate from '../../../src/AuthGate';
-import { saveRequest } from '../../../src/requestStore';
+import { createRequest, saveRequest } from '../../../src/requestStore';
 import PortalNav from '../../../src/PortalNav';
 
 const forms = {
@@ -94,10 +94,26 @@ function NativeFormPage({ params }) {
   const [values, setValues] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [requestId, setRequestId] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   if (!form) return <main className="native-form-page"><p className="eyebrow">FORM NOT FOUND <span /></p><h1>This form is unavailable.</h1><Link className="native-form__back" href="/">Return to service desk</Link></main>;
   function update(event) { const value = event.target.multiple ? [...event.target.selectedOptions].map((option) => option.value) : event.target.value; setValues((current) => ({ ...current, [event.target.name]: value })); }
-  function submit(event) { event.preventDefault(); const id = `TS-${Date.now().toString(36).toUpperCase()}`; saveRequest({ id, title: form.title, category: 'SAP', status: 'Submitted', submittedAt: new Date().toISOString(), slug }); setRequestId(id); setSubmitted(true); }
+  async function submit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    const localRequest = { id: `TS-${Date.now().toString(36).toUpperCase()}`, title: form.title, category: 'SAP', status: 'Submitted', submittedAt: new Date().toISOString(), slug, details: values };
+    try {
+      const request = await createRequest(localRequest);
+      saveRequest(request);
+      setRequestId(request.id);
+    } catch {
+      saveRequest(localRequest);
+      setRequestId(localRequest.id);
+    } finally {
+      setSubmitting(false);
+      setSubmitted(true);
+    }
+  }
 
   const sections = form.sections || [{ title: 'Request details', fields: form.fields }];
   let questionNumber = 0;
