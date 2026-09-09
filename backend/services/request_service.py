@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .database import mongo_lifespan
 from .models import ServiceRequest, ServiceRequestCreate, StatusUpdate
-from .repositories import RequestRepository, ensure_indexes
+from .repositories import RequestRepository
 from .settings import get_settings
 
 
@@ -38,7 +38,6 @@ class RequestEventBroker:
 @asynccontextmanager
 async def service_lifespan(_: FastAPI) -> AsyncIterator[None]:
     async with mongo_lifespan():
-        await ensure_indexes()
         yield
 
 

@@ -1,10 +1,11 @@
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .database import mongo_lifespan
+from .database import mongo, mongo_lifespan
 from .models import RoleCheck, RoleCheckResult, RoleName
 from .repositories import IdentityRepository
 from .settings import get_settings
@@ -53,6 +54,14 @@ async def validate_role(payload: RoleCheck) -> RoleCheckResult:
         reason = "The assigned role does not grant this permission."
     else:
         reason = "The user role and requested permission are valid."
+
+    await mongo.require_database()["role_events"].insert_one({
+        "email": payload.email,
+        "role": payload.role,
+        "permission": payload.permission,
+        "valid": valid,
+        "createdAt": datetime.now(timezone.utc),
+    })
 
     return RoleCheckResult(
         email=payload.email,

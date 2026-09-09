@@ -36,10 +36,3 @@ class IdentityRepository:
     async def assigned_roles(self, email: str) -> set[RoleName]:
         document = await self.collection.find_one({"email": email}, {"roles": 1, "_id": 0})
         return set(document.get("roles", [])) if document else set()
-
-
-async def ensure_indexes() -> None:
-    database = mongo.require_database()
-    await database["requests"].create_index("id", unique=True)
-    await database["requests"].create_index("status")
-    await database["users"].create_index("email", unique=True)

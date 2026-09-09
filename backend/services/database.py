@@ -37,10 +37,74 @@ class MongoDatabase:
 mongo = MongoDatabase()
 
 
+COLLECTION_VALIDATORS = {
+    "requests": {
+        "$jsonSchema": {
+            "bsonType": "object",
+            "required": ["id", "title", "category", "slug", "status", "submittedAt", "details"],
+            "properties": {
+                "id": {"bsonType": "string"},
+                "title": {"bsonType": "string"},
+                "category": {"bsonType": "string"},
+                "slug": {"bsonType": "string"},
+                "status": {"enum": ["Submitted", "In progress", "Completed", "Rejected"]},
+                "submittedAt": {"bsonType": "date"},
+                "details": {"bsonType": "object"},
+            },
+        }
+    },
+    "users": {
+        "$jsonSchema": {
+            "bsonType": "object",
+            "required": ["testId", "email", "roles", "permissions"],
+            "properties": {
+                "testId": {"bsonType": "string"},
+                "email": {"bsonType": "string"},
+                "roles": {"bsonType": "array", "items": {"enum": ["requester", "approver", "agent", "admin"]}},
+                "permissions": {"bsonType": "array", "items": {"bsonType": "string"}},
+            },
+        }
+    },
+    "role_events": {
+        "$jsonSchema": {
+            "bsonType": "object",
+            "required": ["email", "role", "permission", "valid", "createdAt"],
+            "properties": {
+                "email": {"bsonType": "string"},
+                "role": {"enum": ["requester", "approver", "agent", "admin"]},
+                "permission": {"bsonType": "string"},
+                "valid": {"bsonType": "bool"},
+                "createdAt": {"bsonType": "date"},
+            },
+        }
+    },
+}
+
+
+async def initialize_database() -> None:
+    database = mongo.require_database()
+    existing_collections = set(await database.list_collection_names())
+    for collection_name, validator in COLLECTION_VALIDATORS.items():
+        if collection_name not in existing_collections:
+            await database.create_collection(
+                collection_name,
+                validator=validator,
+                validationLevel="moderate",
+            )
+
+    await database["requests"].create_index("id", unique=True)
+    await database["requests"].create_index("status")
+    await database["requests"].create_index("submittedAt")
+    await database["users"].create_index("email", unique=True)
+    await database["users"].create_index("testId", unique=True)
+    await database["role_events"].create_index("createdAt")
+
+
 @asynccontextmanager
 async def mongo_lifespan() -> AsyncIterator[None]:
     await mongo.connect()
     try:
+        await initialize_database()
         yield
     finally:
         await mongo.close()

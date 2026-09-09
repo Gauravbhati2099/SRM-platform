@@ -23,10 +23,11 @@ If PowerShell blocks activation, run services directly with the environment Pyth
 MongoDB must be running at the `MONGODB_URL` in `.env`. Seed the five test identities explicitly when the database is available:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\seed_test_users.py
+.\.venv\Scripts\python.exe -m scripts.initialize_db
+.\.venv\Scripts\python.exe -m scripts.seed_test_users
 ```
 
-The seed fixture creates `TEST-001` through `TEST-005` with requester, approver, agent, admin, and mixed-role scenarios. It is idempotent and does not create passwords or authentication tokens.
+Initialization creates the `requests`, `users`, and `role_events` collections with MongoDB document validators and indexes. The seed fixture creates `TEST-001` through `TEST-005` with requester, approver, agent, admin, and mixed-role scenarios. Both commands are idempotent and do not create passwords or authentication tokens.
 
 The request service owns request creation, status changes, and WebSocket events at `/ws/requests`. The identity service validates that a `@tempsens.com` user has the supplied role and that role grants the requested permission at `POST /api/identity/validate-role`.
 
