@@ -1,0 +1,128 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { PublicClientApplication } from '@azure/msal-browser';
+import { ArrowRight, LockKeyhole } from 'lucide-react';
+import logo from './wnix-logo.png';
+
+const allowedDomain = '@tempsens.com';
+
+function getMsalConfig() {
+  return {
+    auth: {
+      clientId: process.env.NEXT_PUBLIC_AZURE_CLIENT_ID || '',
+      authority: `https://login.microsoftonline.com/${process.env.NEXT_PUBLIC_AZURE_TENANT_ID || 'common'}`,
+      redirectUri: typeof window === 'undefined' ? '/' : `${window.location.origin}/login`,
+    },
+    cache: { cacheLocation: 'sessionStorage', storeAuthStateInCookie: false },
+  };
+}
+
+function isAllowedAccount(account) {
+  return account?.username?.toLowerCase().endsWith(allowedDomain);
+}
+
+function MicrosoftMark() {
+  return <span className="microsoft-mark" aria-hidden="true"><i /><i /><i /><i /></span>;
+}
+
+export function LoginPage({ message = '' }) {
+  const [status, setStatus] = useState(message);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const configured = Boolean(process.env.NEXT_PUBLIC_AZURE_CLIENT_ID && process.env.NEXT_PUBLIC_AZURE_TENANT_ID);
+  const devBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
+
+  useEffect(() => {
+    if (!configured) return undefined;
+    let active = true;
+    const msal = new PublicClientApplication(getMsalConfig());
+
+    async function completeSignIn() {
+      await msal.initialize();
+      await msal.handleRedirectPromise();
+      const account = msal.getAllAccounts()[0];
+      if (isAllowedAccount(account)) {
+        window.location.replace('/');
+      } else if (account) {
+        await msal.logoutRedirect({ account, postLogoutRedirectUri: '/login' });
+      } else if (active) {
+        setStatus('Sign-in was not completed. Please use your @tempsens.com account.');
+      }
+    }
+
+    completeSignIn().catch(() => { if (active) setStatus('Microsoft sign-in could not be completed. Please try again.'); });
+    return () => { active = false; };
+  }, [configured]);
+
+  async function signIn() {
+    if (devBypass) {
+      window.location.replace('/');
+      return;
+    }
+
+    if (!configured) {
+      setStatus('Microsoft sign-in is not configured for this deployment.');
+      return;
+    }
+
+    setIsSigningIn(true);
+    setStatus('Opening Microsoft sign-in...');
+    const msal = new PublicClientApplication(getMsalConfig());
+    await msal.initialize();
+    await msal.loginRedirect({ scopes: ['openid', 'profile', 'email'], prompt: 'select_account' });
+  }
+
+  return <main className="login-shell">
+    <section className="login-panel" aria-labelledby="login-title">
+      <img className="login-logo" src={logo.src} alt="Tempsens" />
+      <p className="eyebrow">IT SERVICE DESK <span /></p>
+      <h1 id="login-title">Sign in to continue.</h1>
+      <p className="login-copy">Use your Tempsens Microsoft account to access internal service forms and support resources.</p>
+      <button className="microsoft-button" type="button" onClick={signIn} disabled={isSigningIn}>
+        <MicrosoftMark />
+        <span>{isSigningIn ? 'Connecting...' : devBypass ? 'Enter test portal' : 'Sign in with Microsoft'}</span>
+        <ArrowRight size={17} />
+      </button>
+      <p className="login-domain"><LockKeyhole size={14} /> Only <strong>@tempsens.com</strong> accounts are permitted.</p>
+      {status && <p className="login-status" role="alert">{status}</p>}
+    </section>
+  </main>;
+}
+
+export default function AuthGate({ children }) {
+  const [state, setState] = useState('loading');
+  const devBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
+
+  useEffect(() => {
+    let active = true;
+    if (devBypass) {
+      setState('authenticated');
+      return () => { active = false; };
+    }
+    const msal = new PublicClientApplication(getMsalConfig());
+
+    async function checkSession() {
+      if (!process.env.NEXT_PUBLIC_AZURE_CLIENT_ID || !process.env.NEXT_PUBLIC_AZURE_TENANT_ID) {
+        window.location.replace('/login');
+        return;
+      }
+
+      await msal.initialize();
+      await msal.handleRedirectPromise();
+      const account = msal.getAllAccounts()[0];
+      if (isAllowedAccount(account)) {
+        if (active) setState('authenticated');
+        return;
+      }
+
+      if (account) await msal.logoutRedirect({ account, postLogoutRedirectUri: '/login' });
+      else window.location.replace('/login');
+    }
+
+    checkSession().catch(() => window.location.replace('/login'));
+    return () => { active = false; };
+  }, [devBypass]);
+
+  if (state === 'authenticated') return children;
+  return <main className="auth-loading" aria-live="polite">Checking your Tempsens account...</main>;
+}

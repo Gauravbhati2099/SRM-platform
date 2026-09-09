@@ -15,6 +15,10 @@ Open `http://localhost:3000`.
 
 Copy `.env.example` to `.env.local` and set the `NEXT_PUBLIC_*_FORM_URL` values when the Microsoft Forms links are ready. Cards show loading, success, and configuration error states.
 
+## Microsoft sign-in
+
+Create a Microsoft Entra ID app registration with a SPA redirect URI ending in `/login`, then set `NEXT_PUBLIC_AZURE_CLIENT_ID` and `NEXT_PUBLIC_AZURE_TENANT_ID` in `.env.local` or Vercel. The portal accepts only accounts ending in `@tempsens.com`.
+
 ## Vercel deployment
 
 1. Import this repository into Vercel.

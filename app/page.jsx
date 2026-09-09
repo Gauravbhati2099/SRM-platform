@@ -1,4 +1,5 @@
 import App from '../src/App';
+import AuthGate from '../src/AuthGate';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
@@ -22,5 +23,5 @@ export default function Page() {
     ],
   };
 
-  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} /><App /></>;
+  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} /><AuthGate><App /></AuthGate></>;
 }
