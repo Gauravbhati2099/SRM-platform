@@ -72,3 +72,12 @@ class RoleCheckResult(BaseModel):
     valid: bool
     assignedRoles: list[RoleName]
     reason: str
+
+
+class UserDetails(BaseModel):
+    testId: str
+    email: str
+    displayName: str
+    department: str
+    roles: list[RoleName]
+    permissions: list[str]

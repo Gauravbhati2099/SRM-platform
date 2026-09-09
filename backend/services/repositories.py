@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 
 from .database import mongo
-from .models import RequestStatus, RoleName, ServiceRequest
+from .models import RequestStatus, RoleName, ServiceRequest, UserDetails
 
 
 class RequestRepository:
@@ -36,3 +36,7 @@ class IdentityRepository:
     async def assigned_roles(self, email: str) -> set[RoleName]:
         document = await self.collection.find_one({"email": email}, {"roles": 1, "_id": 0})
         return set(document.get("roles", [])) if document else set()
+
+    async def get_user(self, test_id: str) -> UserDetails | None:
+        document = await self.collection.find_one({"testId": test_id}, {"_id": 0})
+        return UserDetails.model_validate(document) if document else None

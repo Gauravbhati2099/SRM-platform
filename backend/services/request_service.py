@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from .database import mongo_lifespan
+from .database import mongo, mongo_lifespan
 from .models import ServiceRequest, ServiceRequestCreate, StatusUpdate
 from .repositories import RequestRepository
 from .settings import get_settings
@@ -57,6 +57,12 @@ request_repository = RequestRepository()
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "request-service", "database": get_settings().mongodb_database}
+
+
+@app.get("/health/ready")
+async def readiness() -> dict[str, str]:
+    await mongo.require_database().command("ping")
+    return {"status": "ready", "service": "request-service", "database": get_settings().mongodb_database}
 
 
 @app.websocket("/ws/requests")

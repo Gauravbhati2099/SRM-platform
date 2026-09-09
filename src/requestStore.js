@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'tempsens-service-requests';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 const DEMO_REQUESTS = [
   { id: 'TS-F01-2401', title: 'SAP User Creation Request Form', category: 'SAP', status: 'Completed', submittedAt: '2026-08-04T09:15:00.000Z', completedAt: '2026-08-04T14:45:00.000Z', durationHours: 5.5, demo: true },
@@ -34,4 +35,47 @@ export function saveRequest(request) {
   const requests = [request, ...getRequests()];
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
   return request;
+}
+
+export async function getRequestsFromApi() {
+  const response = await fetch(`${API_URL}/api/requests`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Request service unavailable');
+  return response.json();
+}
+
+export async function getUserFromApi(testId) {
+  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
+  const response = await fetch(`${identityApiUrl}/api/identity/users/${encodeURIComponent(testId)}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Identity service unavailable');
+  return response.json();
+}
+
+export async function getServiceHealth() {
+  const services = [
+    ['request-service', `${API_URL}/health/ready`],
+    ['identity-service', `${process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001'}/health/ready`],
+  ];
+  return Promise.all(services.map(async ([name, url]) => {
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      return { name, healthy: response.ok };
+    } catch {
+      return { name, healthy: false };
+    }
+  }));
+}
+
+export function subscribeToRequestUpdates(onRequest) {
+  if (typeof window === 'undefined' || !window.WebSocket) return () => {};
+  const socketUrl = API_URL.replace(/^http/, 'ws') + '/ws/requests';
+  const socket = new window.WebSocket(socketUrl);
+  socket.onmessage = (event) => {
+    try {
+      const message = JSON.parse(event.data);
+      if (message.request) onRequest(message.request);
+    } catch {
+      // Ignore malformed events and keep the tracker usable.
+    }
+  };
+  return () => socket.close();
 }

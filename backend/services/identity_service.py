@@ -1,11 +1,11 @@
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import mongo, mongo_lifespan
-from .models import RoleCheck, RoleCheckResult, RoleName
+from .models import RoleCheck, RoleCheckResult, RoleName, UserDetails
 from .repositories import IdentityRepository
 from .settings import get_settings
 from .time import IST_NAME, now_ist
@@ -39,6 +39,20 @@ app.add_middleware(
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "identity-service"}
+
+
+@app.get("/health/ready")
+async def readiness() -> dict[str, str]:
+    await mongo.require_database().command("ping")
+    return {"status": "ready", "service": "identity-service", "database": get_settings().mongodb_database}
+
+
+@app.get("/api/identity/users/{test_id}", response_model=UserDetails)
+async def get_user(test_id: str) -> UserDetails:
+    user = await identity_repository.get_user(test_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
 
 
 @app.post("/api/identity/validate-role", response_model=RoleCheckResult)

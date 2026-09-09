@@ -1,11 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { PublicClientApplication } from '@azure/msal-browser';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import logo from './wnix-logo.png';
+import { getUserFromApi } from './requestStore';
 
 const allowedDomain = '@tempsens.com';
+const UserContext = createContext(null);
+
+export function useCurrentUser() { return useContext(UserContext); }
 
 function getMsalConfig() {
   return {
@@ -91,12 +95,14 @@ export function LoginPage({ message = '' }) {
 
 export default function AuthGate({ children }) {
   const [state, setState] = useState('loading');
+  const [user, setUser] = useState(null);
   const devBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
 
   useEffect(() => {
     let active = true;
     if (devBypass) {
-      setState('authenticated');
+      const testId = process.env.NEXT_PUBLIC_TEST_USER_ID || 'TEST-004';
+      getUserFromApi(testId).then((testUser) => { if (active) { setUser({ ...testUser, source: 'test' }); setState('authenticated'); } }).catch(() => { if (active) { setUser({ testId, displayName: 'Test user', email: 'test@tempsens.com', roles: [], permissions: [], source: 'test' }); setState('authenticated'); } });
       return () => { active = false; };
     }
     const msal = new PublicClientApplication(getMsalConfig());
@@ -111,6 +117,7 @@ export default function AuthGate({ children }) {
       await msal.handleRedirectPromise();
       const account = msal.getAllAccounts()[0];
       if (isAllowedAccount(account)) {
+        if (active) setUser({ id: account.localAccountId, displayName: account.name || account.username, email: account.username, roles: [], permissions: [], source: 'microsoft' });
         if (active) setState('authenticated');
         return;
       }
@@ -123,6 +130,6 @@ export default function AuthGate({ children }) {
     return () => { active = false; };
   }, [devBypass]);
 
-  if (state === 'authenticated') return children;
+  if (state === 'authenticated') return <UserContext.Provider value={user}>{children}</UserContext.Provider>;
   return <main className="auth-loading" aria-live="polite">Checking your Tempsens account...</main>;
 }
