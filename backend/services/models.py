@@ -3,6 +3,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .time import IST_NAME
+
 
 RequestStatus = Literal["Submitted", "In progress", "Completed", "Rejected"]
 RoleName = Literal["requester", "approver", "agent", "admin"]
@@ -40,6 +42,7 @@ class ServiceRequest(BaseModel):
     status: RequestStatus
     submittedAt: datetime
     details: dict[str, Any]
+    recordedTimezone: str = IST_NAME
 
 
 class StatusUpdate(BaseModel):

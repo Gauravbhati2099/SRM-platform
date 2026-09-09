@@ -27,7 +27,13 @@ MongoDB must be running at the `MONGODB_URL` in `.env`. Seed the five test ident
 .\.venv\Scripts\python.exe -m scripts.seed_test_users
 ```
 
-Initialization creates the `requests`, `users`, and `role_events` collections with MongoDB document validators and indexes. The seed fixture creates `TEST-001` through `TEST-005` with requester, approver, agent, admin, and mixed-role scenarios. Both commands are idempotent and do not create passwords or authentication tokens.
+Initialization creates the `requests`, `users`, `role_events`, `form_catalog`, and `audit_logs` collections with MongoDB document validators and indexes. All application timestamps use `Asia/Kolkata` (IST). Existing records can be normalized with:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.migrate_dates_to_ist
+```
+
+MongoDB stores date instants internally, while the driver reads them in IST and records include `recordedTimezone: "Asia/Kolkata"`. The seed fixture creates `TEST-001` through `TEST-005` with requester, approver, agent, admin, and mixed-role scenarios. Both commands are idempotent and do not create passwords or authentication tokens.
 
 The request service owns request creation, status changes, and WebSocket events at `/ws/requests`. The identity service validates that a `@tempsens.com` user has the supplied role and that role grants the requested permission at `POST /api/identity/validate-role`.
 

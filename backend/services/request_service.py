@@ -1,5 +1,4 @@
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
@@ -10,6 +9,7 @@ from .database import mongo_lifespan
 from .models import ServiceRequest, ServiceRequestCreate, StatusUpdate
 from .repositories import RequestRepository
 from .settings import get_settings
+from .time import IST_NAME, now_ist
 
 
 class RequestEventBroker:
@@ -92,8 +92,9 @@ async def create_request(payload: ServiceRequestCreate) -> ServiceRequest:
         category=payload.category,
         slug=payload.slug,
         status="Submitted",
-        submittedAt=datetime.now(timezone.utc),
+        submittedAt=now_ist(),
         details=payload.details,
+        recordedTimezone=IST_NAME,
     )
     await request_repository.create(request)
     await event_broker.publish("request.created", request)

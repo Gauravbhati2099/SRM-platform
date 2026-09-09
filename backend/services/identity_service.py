@@ -1,6 +1,5 @@
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,6 +8,7 @@ from .database import mongo, mongo_lifespan
 from .models import RoleCheck, RoleCheckResult, RoleName
 from .repositories import IdentityRepository
 from .settings import get_settings
+from .time import IST_NAME, now_ist
 
 
 ROLE_PERMISSIONS: dict[RoleName, set[str]] = {
@@ -60,7 +60,8 @@ async def validate_role(payload: RoleCheck) -> RoleCheckResult:
         "role": payload.role,
         "permission": payload.permission,
         "valid": valid,
-        "createdAt": datetime.now(timezone.utc),
+        "createdAt": now_ist(),
+        "timezone": IST_NAME,
     })
 
     return RoleCheckResult(

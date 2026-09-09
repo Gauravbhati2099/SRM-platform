@@ -6,6 +6,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from .settings import get_settings
+from .time import IST
 
 
 class MongoDatabase:
@@ -18,6 +19,8 @@ class MongoDatabase:
         self.client = AsyncMongoClient(
             settings.mongodb_url,
             serverSelectionTimeoutMS=settings.mongodb_server_selection_timeout_ms,
+            tz_aware=True,
+            tzinfo=IST,
         )
         await self.client.admin.command("ping")
         self.database = self.client[settings.mongodb_database]

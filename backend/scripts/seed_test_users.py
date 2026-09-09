@@ -1,9 +1,10 @@
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from pymongo import ReplaceOne
 
 from services.database import mongo, mongo_lifespan
+from services.time import IST, IST_NAME
 
 TEST_USERS = [
     {"testId": "TEST-001", "email": "requester.test@tempsens.com", "displayName": "Requester Test", "department": "Engineering", "roles": ["requester"], "permissions": ["request:create", "request:read_own"]},
@@ -35,7 +36,7 @@ WORKFLOW = {
 
 
 def build_requests() -> tuple[list[dict], list[dict]]:
-    base_time = datetime(2026, 9, 1, 8, 0, tzinfo=timezone.utc)
+    base_time = datetime(2026, 9, 1, 8, 0, tzinfo=IST)
     statuses = ["Completed", "In progress", "Submitted", "Rejected"]
     requests = []
     audit_logs = []
@@ -56,6 +57,7 @@ def build_requests() -> tuple[list[dict], list[dict]]:
             request = {
                 "id": request_id,
                 "seeded": True,
+                "recordedTimezone": IST_NAME,
                 "title": title,
                 "category": "SAP",
                 "slug": slug,
@@ -100,6 +102,7 @@ def build_requests() -> tuple[list[dict], list[dict]]:
                     "toStatus": to_status,
                     "timestamp": submitted_at + timedelta(hours=event_index * 2),
                     "source": "mock-seed",
+                        "recordedTimezone": IST_NAME,
                     "details": {"formId": form_id, "reason": next_action if action.endswith("rejected") else "Workflow event recorded"},
                 })
     return requests, audit_logs
