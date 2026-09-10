@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .time import IST_NAME
 
 
-RequestStatus = Literal["Submitted", "In progress", "Completed", "Rejected"]
+RequestStatus = Literal["Submitted", "In progress", "Approved", "Completed", "Rejected"]
 RoleName = Literal["requester", "approver", "agent", "admin"]
 
 
@@ -42,6 +42,48 @@ class ServiceRequest(BaseModel):
     status: RequestStatus
     submittedAt: datetime
     details: dict[str, Any]
+    recordedTimezone: str = IST_NAME
+    requesterEmail: str | None = None
+    assignedAgentId: str | None = None
+    assignedAgentName: str | None = None
+    approvalRemark: str | None = None
+    approvedAt: datetime | None = None
+    rejectedAt: datetime | None = None
+
+
+class Actor(BaseModel):
+    displayName: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=254)
+    role: RoleName
+
+
+class ApproverAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    actor: Actor
+    remarks: str = Field(min_length=2, max_length=2000)
+    assignedAgentId: str | None = Field(default=None, max_length=80)
+    assignedAgentName: str | None = Field(default=None, max_length=120)
+
+
+class RequestEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    actor: Actor
+    remarks: str = Field(min_length=2, max_length=2000)
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class AuditEvent(BaseModel):
+    eventId: str
+    requestId: str
+    action: str
+    actorName: str = "System"
+    actorEmail: str = ""
+    actorRole: RoleName = "requester"
+    timestamp: datetime
+    remarks: str | None = None
+    changes: dict[str, Any] = Field(default_factory=dict)
+    fromStatus: str | None = None
+    toStatus: str | None = None
     recordedTimezone: str = IST_NAME
 
 

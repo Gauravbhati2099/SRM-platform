@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import datetime
 from typing import Any
 
@@ -26,6 +28,20 @@ class RequestRepository:
     async def update_status(self, request_id: str, request_status: RequestStatus) -> ServiceRequest | None:
         await self.collection.update_one({"id": request_id}, {"$set": {"status": request_status}})
         return await self.get(request_id)
+
+    async def update(self, request_id: str, values: dict[str, Any]) -> ServiceRequest | None:
+        await self.collection.update_one({"id": request_id}, {"$set": values})
+        return await self.get(request_id)
+
+    @property
+    def audits(self):
+        return mongo.require_database()["audit_logs"]
+
+    async def add_audit(self, event: dict[str, Any]) -> None:
+        await self.audits.insert_one(event)
+
+    async def list_audits(self, request_id: str) -> list[dict[str, Any]]:
+        return await self.audits.find({"requestId": request_id}, {"_id": 0}).sort("timestamp", 1).to_list(length=500)
 
 
 class IdentityRepository:

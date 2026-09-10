@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     mongodb_url: str
     mongodb_database: str = "tempsens_srm"
     mongodb_server_selection_timeout_ms: int = 2000
+    mongodb_update_validators: bool = False
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     # Lets `next dev` use a fallback local port without breaking API access.
     cors_origin_regex: str = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"

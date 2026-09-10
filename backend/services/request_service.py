@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnec
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import mongo, mongo_lifespan
-from .models import ServiceRequest, ServiceRequestCreate, StatusUpdate
+from .models import ApproverAction, AuditEvent, RequestEdit, ServiceRequest, ServiceRequestCreate, StatusUpdate
 from .repositories import RequestRepository
 from .settings import get_settings
 from .time import IST_NAME, now_ist
@@ -91,6 +91,22 @@ async def get_request(request_id: str) -> ServiceRequest:
     return request
 
 
+@app.get("/api/requests/{request_id}/audit", response_model=list[AuditEvent])
+async def get_request_audit(request_id: str) -> list[AuditEvent]:
+    if await request_repository.get(request_id) is None:
+        raise HTTPException(status_code=404, detail="Request not found")
+    return [AuditEvent.model_validate(event) for event in await request_repository.list_audits(request_id)]
+
+
+async def record_action(request: ServiceRequest, action: str, payload: ApproverAction | RequestEdit, changes: dict, to_status: str | None = None) -> None:
+    await request_repository.add_audit({
+        "eventId": f"AUDIT-{uuid4().hex[:12].upper()}", "requestId": request.id, "action": action,
+        "actorName": payload.actor.displayName, "actorEmail": payload.actor.email, "actorRole": payload.actor.role,
+        "timestamp": now_ist(), "remarks": payload.remarks, "changes": changes,
+        "fromStatus": request.status, "toStatus": to_status or request.status, "recordedTimezone": IST_NAME,
+    })
+
+
 @app.post("/api/requests", response_model=ServiceRequest, status_code=status.HTTP_201_CREATED)
 async def create_request(payload: ServiceRequestCreate) -> ServiceRequest:
     request = ServiceRequest(
@@ -104,6 +120,7 @@ async def create_request(payload: ServiceRequestCreate) -> ServiceRequest:
         recordedTimezone=IST_NAME,
     )
     await request_repository.create(request)
+    await request_repository.add_audit({"eventId": f"AUDIT-{uuid4().hex[:12].upper()}", "requestId": request.id, "action": "request.submitted", "actorName": "Requester", "actorEmail": "", "actorRole": "requester", "timestamp": request.submittedAt, "remarks": "Request submitted", "changes": {}, "fromStatus": None, "toStatus": "Submitted", "recordedTimezone": IST_NAME})
     await event_broker.publish("request.created", request)
     return request
 
@@ -116,5 +133,57 @@ async def update_request_status(request_id: str, payload: StatusUpdate) -> Servi
     updated_request = await request_repository.update_status(request_id, payload.status)
     if updated_request is None:
         raise HTTPException(status_code=404, detail="Request not found")
+    await request_repository.add_audit({
+        "eventId": f"AUDIT-{uuid4().hex[:12].upper()}",
+        "requestId": request_id,
+        "action": "request.status_changed",
+        "actorName": "System",
+        "actorEmail": "",
+        "actorRole": "admin",
+        "timestamp": now_ist(),
+        "remarks": f"Status changed to {payload.status}",
+        "changes": {"status": {"from": request.status, "to": payload.status}},
+        "fromStatus": request.status,
+        "toStatus": payload.status,
+        "recordedTimezone": IST_NAME,
+    })
     await event_broker.publish("request.status_changed", updated_request)
     return updated_request
+
+
+@app.post("/api/requests/{request_id}/approve", response_model=ServiceRequest)
+async def approve_request(request_id: str, payload: ApproverAction) -> ServiceRequest:
+    request = await request_repository.get(request_id)
+    if request is None: raise HTTPException(404, "Request not found")
+    if request.status in {"Approved", "Rejected", "Completed"}: raise HTTPException(409, "A finalised request cannot be changed")
+    values = {"status": "Approved", "approvedAt": now_ist(), "approvalRemark": payload.remarks, "assignedAgentId": payload.assignedAgentId, "assignedAgentName": payload.assignedAgentName}
+    updated = await request_repository.update(request_id, values)
+    await record_action(request, "request.approved", payload, values, "Approved")
+    await event_broker.publish("request.approved", updated)
+    return updated
+
+
+@app.post("/api/requests/{request_id}/reject", response_model=ServiceRequest)
+async def reject_request(request_id: str, payload: ApproverAction) -> ServiceRequest:
+    request = await request_repository.get(request_id)
+    if request is None: raise HTTPException(404, "Request not found")
+    if request.status in {"Approved", "Rejected", "Completed"}: raise HTTPException(409, "A finalised request cannot be changed")
+    values = {"status": "Rejected", "rejectedAt": now_ist(), "approvalRemark": payload.remarks}
+    updated = await request_repository.update(request_id, values)
+    await record_action(request, "request.rejected", payload, values, "Rejected")
+    await event_broker.publish("request.rejected", updated)
+    return updated
+
+
+@app.patch("/api/requests/{request_id}/details", response_model=ServiceRequest)
+async def edit_request_details(request_id: str, payload: RequestEdit) -> ServiceRequest:
+    request = await request_repository.get(request_id)
+    if request is None: raise HTTPException(404, "Request not found")
+    if request.status in {"Approved", "Rejected", "Completed"}: raise HTTPException(409, "A finalised request cannot be changed")
+    changed = {key: {"from": request.details.get(key), "to": value} for key, value in payload.details.items() if request.details.get(key) != value}
+    if not changed: raise HTTPException(422, "No SAP fields were changed")
+    details = {**request.details, **payload.details}
+    updated = await request_repository.update(request_id, {"details": details})
+    await record_action(request, "request.details_edited", payload, changed)
+    await event_broker.publish("request.details_edited", updated)
+    return updated

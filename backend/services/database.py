@@ -50,7 +50,7 @@ COLLECTION_VALIDATORS = {
                 "title": {"bsonType": "string"},
                 "category": {"bsonType": "string"},
                 "slug": {"bsonType": "string"},
-                "status": {"enum": ["Submitted", "In progress", "Completed", "Rejected"]},
+                "status": {"enum": ["Submitted", "In progress", "Approved", "Completed", "Rejected"]},
                 "submittedAt": {"bsonType": "date"},
                 "details": {"bsonType": "object"},
             },
@@ -97,12 +97,13 @@ COLLECTION_VALIDATORS = {
     "audit_logs": {
         "$jsonSchema": {
             "bsonType": "object",
-            "required": ["eventId", "requestId", "action", "actorUserId", "actorRole", "timestamp"],
+            "required": ["eventId", "requestId", "action", "actorName", "actorEmail", "actorRole", "timestamp"],
             "properties": {
                 "eventId": {"bsonType": "string"},
                 "requestId": {"bsonType": "string"},
                 "action": {"bsonType": "string"},
-                "actorUserId": {"bsonType": "string"},
+                "actorName": {"bsonType": "string"},
+                "actorEmail": {"bsonType": "string"},
                 "actorRole": {"enum": ["requester", "approver", "agent", "admin"]},
                 "timestamp": {"bsonType": "date"},
             },
@@ -112,11 +113,19 @@ COLLECTION_VALIDATORS = {
 
 
 async def initialize_database() -> None:
+    settings = get_settings()
     database = mongo.require_database()
     existing_collections = set(await database.list_collection_names())
     for collection_name, validator in COLLECTION_VALIDATORS.items():
         if collection_name not in existing_collections:
             await database.create_collection(
+                collection_name,
+                validator=validator,
+                validationLevel="moderate",
+            )
+        elif settings.mongodb_update_validators:
+            await database.command(
+                "collMod",
                 collection_name,
                 validator=validator,
                 validationLevel="moderate",
