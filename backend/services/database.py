@@ -16,14 +16,19 @@ class MongoDatabase:
 
     async def connect(self) -> None:
         settings = get_settings()
-        self.client = AsyncMongoClient(
-            settings.mongodb_url,
-            serverSelectionTimeoutMS=settings.mongodb_server_selection_timeout_ms,
-            tz_aware=True,
-            tzinfo=IST,
-        )
-        await self.client.admin.command("ping")
-        self.database = self.client[settings.mongodb_database]
+        try:
+            self.client = AsyncMongoClient(
+                settings.mongodb_url,
+                serverSelectionTimeoutMS=settings.mongodb_server_selection_timeout_ms,
+                tz_aware=True,
+                tzinfo=IST,
+            )
+            await self.client.admin.command("ping")
+            self.database = self.client[settings.mongodb_database]
+        except Exception:
+            self.client = None
+            self.database = None
+            print("MongoDB unavailable; continuing with default test-user fallback.")
 
     async def close(self) -> None:
         if self.client is not None:
@@ -113,6 +118,9 @@ COLLECTION_VALIDATORS = {
 
 
 async def initialize_database() -> None:
+    if mongo.database is None:
+        return
+
     settings = get_settings()
     database = mongo.require_database()
     existing_collections = set(await database.list_collection_names())

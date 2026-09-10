@@ -46,7 +46,7 @@ export function LoginPage({ message = '' }) {
 
   useEffect(() => {
     if (!devBypass) return undefined;
-    setSelectedTestId(window.localStorage.getItem(testSessionKey) || process.env.NEXT_PUBLIC_TEST_USER_ID || '');
+    setSelectedTestId(window.localStorage.getItem(testSessionKey) || process.env.NEXT_PUBLIC_TEST_USER_ID || 'TEST-001');
     getTestUsersFromApi()
       .then(setTestUsers)
       .catch(() => setStatus('Test identities could not be loaded. Start the identity service and try again.'));
