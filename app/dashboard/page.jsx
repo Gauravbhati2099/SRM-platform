@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Clock3, FileCheck2, FileClock, FileX2 } from 'lucide-react';
 import PortalNav from '../../src/PortalNav';
-import { getRequests, subscribeToRequestUpdates } from '../../src/requestStore';
+import { getRequests, getRequestsFromApi, subscribeToRequestUpdates } from '../../src/requestStore';
 
 const formNames = ['SAP User Creation', 'Customer Add', 'Vendor Add', 'Material Add', 'User Data Change', 'Authorization Issue', 'Employee Exit', 'Account Support', 'Emergency Access', 'Access Review'];
-const statuses = ['Submitted', 'In progress', 'Completed', 'Rejected'];
+const statuses = ['Submitted', 'In progress', 'Approved', 'Completed', 'Rejected'];
 
 function BarChart({ values, labels }) {
   const maximum = Math.max(...values, 1);
@@ -18,12 +18,8 @@ export default function DashboardPage() {
   const [requests, setRequests] = useState([]);
   useEffect(() => {
     setRequests(getRequests());
-    return subscribeToRequestUpdates((updatedRequest) => {
-      setRequests((current) => {
-        const exists = current.some((request) => request.id === updatedRequest.id);
-        return exists ? current.map((request) => request.id === updatedRequest.id ? { ...request, ...updatedRequest } : request) : [updatedRequest, ...current];
-      });
-    });
+    getRequestsFromApi().then(setRequests).catch(() => {});
+    return subscribeToRequestUpdates((updatedRequest) => setRequests((current) => current.some((request) => request.id === updatedRequest.id) ? current.map((request) => request.id === updatedRequest.id ? { ...request, ...updatedRequest } : request) : [updatedRequest, ...current]));
   }, []);
   const statusCounts = statuses.map((status) => requests.filter((request) => request.status === status).length);
   const formCounts = formNames.map((name) => requests.filter((request) => request.title.toLowerCase().includes(name.toLowerCase())).length);

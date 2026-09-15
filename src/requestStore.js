@@ -37,19 +37,78 @@ export function saveRequest(request) {
   return request;
 }
 
-export async function createRequest(request) {
-  const response = await fetch(`${API_URL}/api/requests`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      title: request.title,
-      category: request.category,
-      slug: request.slug,
-      details: request.details || {},
-    }),
-  });
-  if (!response.ok) throw new Error('Request could not be submitted');
+export async function getRequestsFromApi() {
+  const response = await fetch(`${API_URL}/api/requests`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Request service unavailable');
   return response.json();
+}
+
+export async function getRequestFromApi(id) {
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Request not found');
+  return response.json();
+}
+
+export async function getRequestAuditFromApi(id) {
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/audit`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Request history unavailable');
+  return response.json();
+}
+
+export async function createRequestFromApi(request) {
+  const response = await fetch(`${API_URL}/api/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
+  if (!response.ok) throw new Error('Could not submit request');
+  return response.json();
+}
+
+export async function performApproverAction(id, action, payload) {
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || 'Action could not be saved');
+  return data;
+}
+
+export async function editRequestDetails(id, payload) {
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/details`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || 'Changes could not be saved');
+  return data;
+}
+
+export async function getUserFromApi(testId) {
+  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
+  const response = await fetch(`${identityApiUrl}/api/identity/users/${encodeURIComponent(testId)}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Identity service unavailable');
+  return response.json();
+}
+
+export async function getUserByEmailFromApi(email) {
+  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
+  const response = await fetch(`${identityApiUrl}/api/identity/user-by-email?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Identity profile unavailable');
+  return response.json();
+}
+
+export async function getTestUsersFromApi() {
+  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
+  const response = await fetch(`${identityApiUrl}/api/identity/test-users`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Test users unavailable');
+  return response.json();
+}
+
+export async function getServiceHealth() {
+  const services = [
+    ['request-service', `${API_URL}/health/ready`],
+    ['identity-service', `${process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001'}/health/ready`],
+  ];
+  return Promise.all(services.map(async ([name, url]) => {
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      return { name, healthy: response.ok };
+    } catch {
+      return { name, healthy: false };
+    }
+  }));
 }
 
 export function subscribeToRequestUpdates(onRequest) {
@@ -59,9 +118,7 @@ export function subscribeToRequestUpdates(onRequest) {
   socket.onmessage = (event) => {
     try {
       const message = JSON.parse(event.data);
-      if (!message.request) return;
-      saveRequest(message.request);
-      onRequest(message.request);
+      if (message.request) onRequest(message.request);
     } catch {
       // Ignore malformed events and keep the tracker usable.
     }
