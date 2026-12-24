@@ -31,7 +31,18 @@ MongoDB must be running at the `MONGODB_URL` in `.env`. Seed the five test ident
 
 From the `backend` directory, run `python start.py`. The launcher creates `.venv` if needed, installs `requirements.txt`, copies `.env.example` to `.env` only when `.env` is missing, and starts both APIs in one process on the platform-provided `PORT` (or port `8000` locally). Request routes remain under `/api/requests`; identity routes remain under `/api/identity`.
 
-For deployment, set the backend service start command to `python start.py`. Set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_IDENTITY_API_URL` in Vercel to the same public HTTPS backend URL. On the backend host, set `APP_ENVIRONMENT=production`, `CORS_ORIGINS` to the exact Vercel production domain and any custom domain, and `MONGODB_URL` as a backend-only secret. CORS does not authenticate callers; protect API routes with verified Entra access tokens and authorization before exposing them publicly.
+### Deploy on Render
+
+The repository includes a Render Blueprint at [`../render.yaml`](../render.yaml). In Render, choose **New > Blueprint**, connect this repository, and apply the Blueprint. It creates a free web service with the backend directory as its root, installs dependencies during the build, starts both APIs together, and checks `/health/ready` against MongoDB.
+
+When prompted, provide:
+
+- `MONGODB_URL`: your MongoDB connection string. Store it as a Render environment secret; do not put it in the frontend.
+- `CORS_ORIGINS`: comma-separated exact frontend origins, such as `https://your-site.vercel.app` and your custom domain. Do not include paths or trailing slashes.
+
+After the service deploys, copy its public `https://...onrender.com` URL into both `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_IDENTITY_API_URL` in Vercel, then redeploy the frontend. The Render free plan may spin down when idle, so the first request after inactivity can be delayed. Use a paid plan if you need an always-on API.
+
+CORS does not authenticate callers; protect API routes with verified Entra access tokens and authorization before exposing them publicly.
 
 The normal application user only needs read/write access. Validator updates are disabled by default because Atlas `readWrite` users cannot run `collMod`. For a one-time schema migration, use a temporary database user with `dbAdmin` privileges, set `MONGODB_UPDATE_VALIDATORS=true`, run either service once, then set it back to `false`.
 
