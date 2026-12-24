@@ -7,7 +7,7 @@ import PortalNav from '../../src/PortalNav';
 import { getRequests, getRequestsFromApi, subscribeToRequestUpdates } from '../../src/requestStore';
 
 const formNames = ['SAP User Creation', 'Customer Add', 'Vendor Add', 'Material Add', 'User Data Change', 'Authorization Issue', 'Employee Exit', 'Account Support', 'Emergency Access', 'Access Review'];
-const statuses = ['Submitted', 'In progress', 'Completed', 'Rejected'];
+const statuses = ['Submitted', 'In progress', 'Approved', 'Completed', 'Rejected'];
 
 function BarChart({ values, labels }) {
   const maximum = Math.max(...values, 1);

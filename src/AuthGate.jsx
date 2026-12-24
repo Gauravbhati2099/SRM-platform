@@ -36,12 +36,17 @@ export function LoginPage({ message = '' }) {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [testUsers, setTestUsers] = useState([]);
   const [selectedTestId, setSelectedTestId] = useState('');
-  const configured = Boolean(process.env.NEXT_PUBLIC_AZURE_CLIENT_ID && process.env.NEXT_PUBLIC_AZURE_TENANT_ID);
   const devBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
+  // Local test authentication is intentionally isolated from Microsoft auth.
+  // This also prevents placeholder Azure values in .env from triggering MSAL.
+  const configured = !devBypass && Boolean(
+    process.env.NEXT_PUBLIC_AZURE_CLIENT_ID
+    && process.env.NEXT_PUBLIC_AZURE_TENANT_ID,
+  );
 
   useEffect(() => {
     if (!devBypass) return undefined;
-    setSelectedTestId(window.localStorage.getItem(testSessionKey) || process.env.NEXT_PUBLIC_TEST_USER_ID || '');
+    setSelectedTestId(window.localStorage.getItem(testSessionKey) || process.env.NEXT_PUBLIC_TEST_USER_ID || 'TEST-001');
     getTestUsersFromApi()
       .then(setTestUsers)
       .catch(() => setStatus('Test identities could not be loaded. Start the identity service and try again.'));

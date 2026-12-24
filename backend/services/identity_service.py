@@ -30,6 +30,7 @@ app = FastAPI(title="Tempsens Identity Service", version="0.1.0", lifespan=servi
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().allowed_origins,
+    allow_origin_regex=get_settings().cors_origin_regex,
     allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],

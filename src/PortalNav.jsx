@@ -25,7 +25,7 @@ export default function PortalNav({ dark = false, onToggle }) {
     if (contextUser) return undefined;
     let active = true;
     const testBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
-    if (testBypass) { const testId = process.env.NEXT_PUBLIC_TEST_USER_ID || 'TEST-004'; setFallbackUser({ testId, displayName: 'Test user', email: 'test@tempsens.com', roles: [], permissions: [], source: 'test' }); getUserFromApi(testId).then((testUser) => { if (active) setFallbackUser({ ...testUser, source: 'test' }); }).catch(() => {}); return () => { active = false; }; }
+    if (testBypass) { const testId = process.env.NEXT_PUBLIC_TEST_USER_ID || 'TEST-001'; setFallbackUser({ testId, displayName: 'Test user', email: 'requester.test@tempsens.com', roles: ['requester'], permissions: ['request:create', 'request:read_own'], source: 'test' }); getUserFromApi(testId).then((testUser) => { if (active) setFallbackUser({ ...testUser, source: 'test' }); }).catch(() => {}); return () => { active = false; }; }
     if (!process.env.NEXT_PUBLIC_AZURE_CLIENT_ID || !process.env.NEXT_PUBLIC_AZURE_TENANT_ID) return () => { active = false; };
     const msal = new PublicClientApplication({ auth: { clientId: process.env.NEXT_PUBLIC_AZURE_CLIENT_ID, authority: `https://login.microsoftonline.com/${process.env.NEXT_PUBLIC_AZURE_TENANT_ID}` } });
     msal.initialize().then(() => { const account = msal.getAllAccounts()[0]; if (active && account) setFallbackUser({ id: account.localAccountId, displayName: account.name || account.username, email: account.username, roles: [], permissions: [], source: 'microsoft' }); }).catch(() => {});

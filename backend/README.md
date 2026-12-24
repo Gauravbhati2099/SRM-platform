@@ -27,6 +27,8 @@ MongoDB must be running at the `MONGODB_URL` in `.env`. Seed the five test ident
 .\.venv\Scripts\python.exe -m scripts.seed_test_users
 ```
 
+The normal application user only needs read/write access. Validator updates are disabled by default because Atlas `readWrite` users cannot run `collMod`. For a one-time schema migration, use a temporary database user with `dbAdmin` privileges, set `MONGODB_UPDATE_VALIDATORS=true`, run either service once, then set it back to `false`.
+
 Initialization creates the `requests`, `users`, `role_events`, `form_catalog`, and `audit_logs` collections with MongoDB document validators and indexes. All application timestamps use `Asia/Kolkata` (IST). Existing records can be normalized with:
 
 ```powershell

@@ -43,6 +43,38 @@ export async function getRequestsFromApi() {
   return response.json();
 }
 
+export async function getRequestFromApi(id) {
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Request not found');
+  return response.json();
+}
+
+export async function getRequestAuditFromApi(id) {
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/audit`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Request history unavailable');
+  return response.json();
+}
+
+export async function createRequestFromApi(request) {
+  const response = await fetch(`${API_URL}/api/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
+  if (!response.ok) throw new Error('Could not submit request');
+  return response.json();
+}
+
+export async function performApproverAction(id, action, payload) {
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || 'Action could not be saved');
+  return data;
+}
+
+export async function editRequestDetails(id, payload) {
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/details`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || 'Changes could not be saved');
+  return data;
+}
+
 export async function getUserFromApi(testId) {
   const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
   const response = await fetch(`${identityApiUrl}/api/identity/users/${encodeURIComponent(testId)}`, { cache: 'no-store' });

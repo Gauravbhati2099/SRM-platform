@@ -34,6 +34,85 @@ WORKFLOW = {
     "Rejected": ("Rejected", "Correction", "Requester must correct and resubmit"),
 }
 
+MOCK_FORM_DETAILS = {
+    "sap-user": {
+        "priority": "Normal", "initiatedBy": "Department Head", "initiatorName": "Priya Sharma",
+        "initiatorEmployeeCode": "TS-1042", "initiatorDepartment": "Engineering",
+        "initiatorEmail": "priya.sharma@tempsens.com", "employeeCode": "TS-2187",
+        "employeeName": "Arun Kumar", "employeeCompany": "Tempsens Instruments India Pvt. Ltd.",
+        "plantCodeOne": "JAIPUR", "employeeDepartment": "Engineering",
+        "employeeDesignation": "Design Engineer", "reportingManager": "Rakesh Mehta",
+        "officialEmail": "arun.kumar@tempsens.com", "officialMobile": "9876543210",
+        "sapSystems": ["QAS", "PRD"], "sapModules": ["MM", "SD"], "referenceUser": "AKUMAR01",
+        "requiredAccess": "Partial Access", "tcodes": "ME21N, ME23N, VA01",
+        "remarks": "Access required for purchase-order and sales-order processing.",
+        "departmentHeadName": "Rakesh Mehta", "departmentHeadEmail": "rakesh.mehta@tempsens.com",
+    },
+    "sap-user-change": {
+        "employeeCode": "TS-2187", "employeeName": "Arun Kumar", "sapUserId": "AKUMAR01",
+        "changeType": "Role change", "currentDetails": "Sales display role in PRD.",
+        "requestedDetails": "Add purchasing coordinator role for plant JAIPUR.",
+        "reason": "Employee has taken on purchasing coordination duties.",
+        "managerEmail": "rakesh.mehta@tempsens.com",
+    },
+    "sap-customer": {
+        "reportingManager": "Rakesh Mehta", "designation": "Sales Executive",
+        "employeeDepartment": "Sales", "employeeCompany": "Tempsens Instruments India Pvt. Ltd.",
+        "bpRole": "Customer", "groupingCode": "Domestic customer", "nameOne": "Apex Industrial Systems",
+        "nameTwo": "Jaipur Branch", "careOf": "Accounts Payable", "streetHouseNumber": "42 Industrial Area",
+        "city": "Jaipur", "postalCode": "302013", "country": "India", "regionOne": "Rajasthan",
+        "mobileNumber": "9876501234", "email": "accounts@apexindustrial.example", "language": "English",
+        "gstNumber": "08AABCA1234F1Z5", "pan": "AABCA1234F", "bpType": "Business customer",
+        "industrySector": "Manufacturing", "reconciliationAccount": "Sundry Debtors",
+        "distribution": "Domestic", "salesDistrict": "Jaipur", "currency": "INR",
+        "salesRepresentative": "1042",
+    },
+    "sap-authorization": {
+        "employeeName": "Neha Singh", "sapUserId": "NSINGH02", "system": "PRD",
+        "issueType": "Authorization error", "transaction": "ME23N",
+        "errorMessage": "You are not authorized to use transaction ME23N.",
+        "businessImpact": "Purchase-order review is blocked for the production planning team.",
+        "contactEmail": "neha.singh@tempsens.com",
+    },
+    "sap-exit": {
+        "employeeCode": "TS-1944", "employeeName": "Vikram Patel", "lastWorkingDay": "2026-09-30",
+        "action": "Deactivate and create replacement", "replacementEmployee": "Kunal Shah",
+        "replacementCode": "TS-2311", "managerEmail": "rakesh.mehta@tempsens.com",
+        "remarks": "Disable access at end of the last working day and transfer required roles.",
+    },
+    "sap-account-support": {
+        "employeeCode": "TS-2187", "employeeName": "Arun Kumar", "sapUserId": "AKUMAR01",
+        "issueType": "Locked account", "officialEmail": "arun.kumar@tempsens.com",
+        "description": "Account locked after repeated password attempts; access is needed for month-end processing.",
+    },
+    "sap-emergency-access": {
+        "requesterName": "Priya Sharma", "sapUserId": "PSHARMA01", "systems": ["PRD"],
+        "accessRequired": "Temporary FI posting access for month-end correction.",
+        "startTime": "2026-09-10T18:00", "endTime": "2026-09-11T08:00",
+        "reason": "Urgent correction is required before the financial-close cut-off.",
+        "approverEmail": "approver.test@tempsens.com",
+    },
+    "sap-access-review": {
+        "reviewerName": "Rakesh Mehta", "reviewPeriod": "Q3 FY 2026-27",
+        "employeeCode": "TS-2187", "employeeName": "Arun Kumar", "sapUserId": "AKUMAR01",
+        "system": "PRD", "accessDecision": "Retain access",
+        "comments": "Access remains appropriate for the employee's current purchasing duties.",
+        "reviewerEmail": "rakesh.mehta@tempsens.com",
+    },
+    "sap-material": {
+        "materialDescription": "PT100 Temperature Sensor Assembly", "materialType": "Finished product",
+        "baseUnit": "EA", "plant": "JAIPUR / FG01", "purchasingGroup": "SEN",
+        "specification": "Class A PT100, 3-wire, stainless-steel probe, 150 mm insertion length.",
+    },
+    "sap-vendor": {
+        "vendorName": "Precision Components Pvt. Ltd.", "vendorGroup": "Domestic supplier",
+        "contactName": "Sandeep Jain", "contactEmail": "sales@precisioncomponents.example",
+        "phone": "0141-2456789", "address": "Plot 18, Sitapura Industrial Area, Jaipur 302022",
+        "taxDetails": "GSTIN 08AABCP7890K1Z2; PAN AABCP7890K",
+        "bankDetails": "HDFC Bank, Sitapura Branch; account verification pending.",
+    },
+}
+
 
 def build_requests() -> tuple[list[dict], list[dict]]:
     base_time = datetime(2026, 9, 1, 8, 0, tzinfo=IST)
@@ -78,8 +157,8 @@ def build_requests() -> tuple[list[dict], list[dict]]:
                 "actionTaken": "Request accepted and routed to the SAP queue" if status != "Rejected" else "Rejected after duplicate or incomplete data check",
                 "slaHours": 24 + index,
                 "durationHours": round((completed_at - submitted_at).total_seconds() / 3600, 2) if completed_at else None,
-                "details": {"testScenario": f"Scenario {request_number:03d}", "businessUnit": requester["department"]},
-                "formData": {"testScenario": f"Scenario {request_number:03d}", "businessUnit": requester["department"], "reviewRequired": index % 2 == 0},
+                "details": {**MOCK_FORM_DETAILS[slug], "testScenario": f"Scenario {request_number:03d}"},
+                "formData": {**MOCK_FORM_DETAILS[slug], "testScenario": f"Scenario {request_number:03d}", "businessUnit": requester["department"], "reviewRequired": index % 2 == 0},
             }
             requests.append(request)
 

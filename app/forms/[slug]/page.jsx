@@ -3,8 +3,8 @@
 import { use, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check, Send } from 'lucide-react';
-import AuthGate from '../../../src/AuthGate';
-import { saveRequest } from '../../../src/requestStore';
+import AuthGate, { useCurrentUser } from '../../../src/AuthGate';
+import { createRequestFromApi, saveRequest } from '../../../src/requestStore';
 import PortalNav from '../../../src/PortalNav';
 
 const forms = {
@@ -138,6 +138,9 @@ function NativeFormPage({ params }) {
   const [showMultiSelectError, setShowMultiSelectError] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [requestId, setRequestId] = useState('');
+  const [submissionError, setSubmissionError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const user = useCurrentUser();
   const sections = form?.sections || (form ? [{ title: 'Request details', fields: form.fields }] : []);
 
   if (!form) return <main className="native-form-page"><p className="eyebrow">FORM NOT FOUND <span /></p><h1>This form is unavailable.</h1><Link className="native-form__back" href="/">Return to service desk</Link></main>;
@@ -157,7 +160,7 @@ function NativeFormPage({ params }) {
     setShowMultiSelectError(false);
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const missingChoice = activeSection.fields.find(([name, , type, required = true]) => type === 'multiselect' && required && !(values[name] || []).length);
     if (missingChoice) {
@@ -167,16 +170,24 @@ function NativeFormPage({ params }) {
     }
 
     setShowMultiSelectError(false);
+    setSubmissionError('');
     if (currentStep < sections.length - 1) {
       setCurrentStep((step) => step + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
-    const id = `TS-${Date.now().toString(36).toUpperCase()}`;
-    saveRequest({ id, title: form.title, category: 'SAP', status: 'Submitted', submittedAt: new Date().toISOString(), slug });
-    setRequestId(id);
-    setSubmitted(true);
+    setIsSubmitting(true);
+    try {
+      const request = await createRequestFromApi({ title: form.title, category: 'SAP', slug, details: values });
+      saveRequest({ ...request, requesterEmail: user?.email });
+      setRequestId(request.id);
+      setSubmitted(true);
+    } catch {
+      setSubmissionError('Your request could not be submitted. Check the service connection and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function goBack() {
@@ -221,9 +232,10 @@ function NativeFormPage({ params }) {
             <p>Do not include passwords, MFA codes, or SAP credentials.</p>
             <div className="native-form__action-buttons">
               {currentStep > 0 && <button className="native-form__previous" type="button" onClick={goBack}><ArrowLeft size={16} /> Previous</button>}
-              <button className="native-form__submit" type="submit">{currentStep === sections.length - 1 ? <><Send size={16} /> Submit request</> : <>Continue <ArrowRight size={16} /></>}</button>
+              <button className="native-form__submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Submitting...' : currentStep === sections.length - 1 ? <><Send size={16} /> Submit request</> : <>Continue <ArrowRight size={16} /></>}</button>
             </div>
           </div>
+          {submissionError && <p className="native-form__submit-error" role="alert">{submissionError}</p>}
         </form>
       </>}
     </section>
