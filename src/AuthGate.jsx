@@ -3,11 +3,10 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { PublicClientApplication } from '@azure/msal-browser';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
-import logo from './wnix-logo.png';
 import { getTestUsersFromApi, getUserByEmailFromApi, getUserFromApi } from './requestStore';
 
 const allowedDomain = '@tempsens.com';
-const testSessionKey = 'tempsens-test-user-id';
+const testSessionKey = 'orbitdesk-test-user-id';
 const UserContext = createContext(null);
 
 export function useCurrentUser() { return useContext(UserContext); }
@@ -70,7 +69,7 @@ export function LoginPage({ message = '' }) {
       } else if (account) {
         await msal.logoutRedirect({ account, postLogoutRedirectUri: '/login' });
       } else if (active) {
-        setStatus('Sign-in was not completed. Please use your @tempsens.com account.');
+        setStatus('Sign-in was not completed. Use your organization’s approved Microsoft account.');
       }
     }
 
@@ -119,10 +118,10 @@ export function LoginPage({ message = '' }) {
 
   return <main className="login-shell">
     <section className="login-panel" aria-labelledby="login-title">
-      <img className="login-logo" src={logo.src} alt="Tempsens" />
+      <div className="login-logo" aria-label="OrbitDesk">Orbit<span>Desk</span></div>
       <p className="eyebrow">IT SERVICE DESK <span /></p>
       <h1 id="login-title">Sign in to continue.</h1>
-      <p className="login-copy">Use your Tempsens Microsoft account to access internal service forms and support resources.</p>
+      <p className="login-copy">Use your organization’s Microsoft account to access support forms and resources.</p>
       {devBypass && <div className="test-user-picker" role="group" aria-labelledby="test-user-title">
         <span id="test-user-title">Choose an account</span>
         <p>Development identities only. No password is used or stored.</p>
@@ -130,7 +129,7 @@ export function LoginPage({ message = '' }) {
           {testUsers.map((testUser) => <label className={`test-user-option${selectedTestId === testUser.testId ? ' is-selected' : ''}`} key={testUser.testId}>
             <input type="radio" name="test-user" value={testUser.testId} checked={selectedTestId === testUser.testId} onChange={(event) => setSelectedTestId(event.target.value)} />
             <span className="test-user-avatar" aria-hidden="true">{(testUser.displayName || testUser.testId).slice(0, 1).toUpperCase()}</span>
-            <span><strong>{testUser.displayName}</strong><small>{testUser.email} · {testUser.testId}</small></span>
+            <span><strong>{testUser.displayName}</strong><small>{testUser.testId}</small></span>
           </label>)}
         </div>
       </div>}
@@ -139,7 +138,7 @@ export function LoginPage({ message = '' }) {
         <span>{isSigningIn ? 'Connecting...' : devBypass ? 'Continue' : 'Sign in with Microsoft'}</span>
         <ArrowRight size={17} />
       </button>
-      <p className="login-domain"><LockKeyhole size={14} /> {devBypass ? 'Available only in local development.' : <>Only <strong>@tempsens.com</strong> accounts are permitted.</>}</p>
+      <p className="login-domain"><LockKeyhole size={14} /> {devBypass ? 'Available only in local development.' : 'Only approved organization accounts are permitted.'}</p>
       {status && <p className="login-status" role="alert">{status}</p>}
     </section>
   </main>;
@@ -204,5 +203,5 @@ export default function AuthGate({ children }) {
   }
 
   if (state === 'authenticated') return <UserContext.Provider value={user ? { ...user, signOut } : null}>{children}</UserContext.Provider>;
-  return <main className="auth-loading" aria-live="polite">Checking your Tempsens account...</main>;
+  return <main className="auth-loading" aria-live="polite">Checking your organization account...</main>;
 }

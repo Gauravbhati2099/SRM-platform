@@ -9,16 +9,15 @@ export default function Page() {
     '@graph': [
       {
         '@type': 'Organization',
-        name: 'Tempsens Instruments',
+        name: 'OrbitDesk',
         url: siteUrl,
-        email: 'it-ops@tempsens.com',
       },
       {
         '@type': 'WebSite',
-        name: 'Tempsens IT Service Desk',
+        name: 'OrbitDesk Support Portal',
         url: siteUrl,
-        description: 'A single starting point for Tempsens IT, SAP, hardware, software, and network support forms.',
-        publisher: { '@type': 'Organization', name: 'Tempsens Instruments' },
+        description: 'A single starting point for IT, SAP, hardware, software, and network support forms.',
+        publisher: { '@type': 'Organization', name: 'OrbitDesk' },
       },
     ],
   };
