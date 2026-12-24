@@ -206,8 +206,7 @@ function NativeFormPage({ params }) {
         <h1>Thank you.</h1>
         <p>Your {form.title.replace(' Form', '').toLowerCase()} request has been recorded successfully.</p>
         <div className="native-form__reference"><span>Request number</span><strong>{requestId}</strong></div>
-        <p>Keep this number. Use it in Request Tracker to check your request status.</p>
-        <a className="native-form__email" href={`mailto:it-ops@tempsens.com?subject=Service request ${requestId}&body=My Tempsens service request reference is ${requestId}.`}>Email this reference</a>
+        <p>Keep this number to check your request status or share it with your support team.</p>
         <Link className="native-form__submit native-form__submit--link" href="/requests">Open request tracker</Link>
       </div> : <>
         <p className="eyebrow">IT SERVICE DESK <span /> SAP REQUEST</p>

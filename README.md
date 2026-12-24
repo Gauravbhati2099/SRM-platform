@@ -1,6 +1,6 @@
-# Tempsens IT Service Desk
+# OrbitDesk Support Portal
 
-Next.js App Router portal for finding Tempsens IT and SAP support forms.
+Next.js App Router portal for finding IT and SAP support forms.
 
 ## Development
 
@@ -17,7 +17,7 @@ The SAP cards open native portal forms at `/forms/sap-user`, `/forms/sap-custome
 
 ## Microsoft sign-in
 
-Create a Microsoft Entra ID app registration, configure its **Single-page application (SPA)** redirect URI as the exact origin plus `/login` (for example, `http://localhost:3000/login` locally), and set its application (client) ID and directory (tenant) ID as `NEXT_PUBLIC_AZURE_CLIENT_ID` and `NEXT_PUBLIC_AZURE_TENANT_ID`. For local development, copy `.env.example` to `.env.local`, fill in those IDs, and restart `npm run dev`. For deployment, set the same values in the hosting environment and register that deployment's exact `/login` URL in Entra. The portal accepts only accounts ending in `@tempsens.com`.
+Create a Microsoft Entra ID app registration, configure its **Single-page application (SPA)** redirect URI as the exact origin plus `/login` (for example, `http://localhost:3000/login` locally), and set its application (client) ID and directory (tenant) ID as `NEXT_PUBLIC_AZURE_CLIENT_ID` and `NEXT_PUBLIC_AZURE_TENANT_ID`. For local development, copy `.env.example` to `.env.local`, fill in those IDs, and restart `npm run dev`. For deployment, set the same values in the hosting environment and register that deployment's exact `/login` URL in Entra. The existing organization account allowlist remains unchanged by the OrbitDesk rebrand.
 
 The portal first attempts Microsoft Entra silent SSO. An employee already signed in to Microsoft 365 is returned directly to the portal without entering a portal password. If no Entra session is available, Microsoft presents its own account-selection/sign-in screen; the portal never collects a password.
 
