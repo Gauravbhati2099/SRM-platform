@@ -103,13 +103,18 @@ export function LoginPage({ message = '' }) {
 
     setIsSigningIn(true);
     setStatus('Opening Microsoft sign-in...');
-    const msal = new PublicClientApplication(getMsalConfig());
-    await msal.initialize();
     try {
-      const silentResult = await msal.ssoSilent({ scopes: ['openid', 'profile', 'email'] });
-      if (isAllowedAccount(silentResult.account)) { window.location.replace('/'); return; }
-    } catch { /* Redirect is the fallback when no Microsoft session is available. */ }
-    await msal.loginRedirect({ scopes: ['openid', 'profile', 'email'], prompt: 'select_account' });
+      const msal = new PublicClientApplication(getMsalConfig());
+      await msal.initialize();
+      try {
+        const silentResult = await msal.ssoSilent({ scopes: ['openid', 'profile', 'email'] });
+        if (isAllowedAccount(silentResult.account)) { window.location.replace('/'); return; }
+      } catch { /* Redirect is the fallback when no Microsoft session is available. */ }
+      await msal.loginRedirect({ scopes: ['openid', 'profile', 'email'], prompt: 'select_account' });
+    } catch {
+      setStatus('Microsoft sign-in could not be started. Check the Entra app registration and redirect URI, then try again.');
+      setIsSigningIn(false);
+    }
   }
 
   return <main className="login-shell">
