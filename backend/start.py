@@ -1,4 +1,5 @@
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,36 @@ def prepare_environment_file() -> None:
     print("Created backend/.env from .env.example; set MONGODB_URL before using persistent storage.")
 
 
+def prepare_auth_token_secret() -> None:
+    environment_secret = os.environ.get("AUTH_TOKEN_SECRET")
+    if environment_secret is not None:
+        if len(environment_secret.strip()) < 32:
+            raise ValueError("AUTH_TOKEN_SECRET must be at least 32 characters.")
+        return
+    if not ENV_FILE.exists():
+        raise FileNotFoundError(f"Backend environment file not found: {ENV_FILE}")
+
+    content = ENV_FILE.read_text(encoding="utf-8")
+    lines = content.splitlines(keepends=True)
+    secret = secrets.token_urlsafe(48)
+    for index, line in enumerate(lines):
+        line_ending = "\r\n" if line.endswith("\r\n") else "\n" if line.endswith("\n") else "\r" if line.endswith("\r") else ""
+        key, separator, value = line.partition("=")
+        if separator and key.strip() == "AUTH_TOKEN_SECRET":
+            if len(value.strip()) >= 32:
+                return
+            lines[index] = f"AUTH_TOKEN_SECRET={secret}{line_ending}"
+            break
+    else:
+        line_ending = "\r\n" if "\r\n" in content else "\n"
+        if content and not content.endswith(("\n", "\r")):
+            lines.append(line_ending)
+        lines.append(f"AUTH_TOKEN_SECRET={secret}{line_ending}")
+
+    ENV_FILE.write_text("".join(lines), encoding="utf-8")
+    print("Generated AUTH_TOKEN_SECRET in backend/.env.")
+
+
 def install_requirements() -> None:
     subprocess.run(
         [sys.executable, "-m", "pip", "install", "-r", str(REQUIREMENTS_FILE)],
@@ -83,6 +114,7 @@ def create_application():
 
 def run_service() -> None:
     prepare_environment_file()
+    prepare_auth_token_secret()
     install_requirements()
 
     import uvicorn

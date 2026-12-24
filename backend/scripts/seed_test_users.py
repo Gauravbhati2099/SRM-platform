@@ -190,11 +190,15 @@ def build_requests() -> tuple[list[dict], list[dict]]:
 async def seed() -> None:
     async with mongo_lifespan():
         database = mongo.require_database()
-        await database["users"].delete_many({"seeded": True})
         await database["requests"].delete_many({"seeded": True})
         await database["audit_logs"].delete_many({"seeded": True})
 
-        await database["users"].insert_many([{**user, "seeded": True} for user in TEST_USERS])
+        for user in TEST_USERS:
+            await database["users"].update_one(
+                {"testId": user["testId"]},
+                {"$set": {**user, "seeded": True}},
+                upsert=True,
+            )
         await database["form_catalog"].bulk_write([
             ReplaceOne(
                 {"slug": slug},

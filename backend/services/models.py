@@ -123,3 +123,22 @@ class UserDetails(BaseModel):
     department: str
     roles: list[RoleName]
     permissions: list[str]
+
+
+class PasswordLogin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
+
+    @field_validator("username")
+    @classmethod
+    def normalize_username(cls, value: str) -> str:
+        return value.strip()
+
+
+class PasswordLoginResult(BaseModel):
+    accessToken: str
+    tokenType: str = "bearer"
+    expiresIn: int
+    user: UserDetails

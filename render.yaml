@@ -14,5 +14,7 @@ services:
         value: production
       - key: MONGODB_URL
         sync: false
+      - key: AUTH_TOKEN_SECRET
+        generateValue: true
       - key: CORS_ORIGINS
         sync: false

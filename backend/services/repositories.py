@@ -30,8 +30,16 @@ class RequestRepository:
     def collection(self):
         return mongo.require_database()["requests"]
 
-    async def list(self, request_status: RequestStatus | None = None) -> list[ServiceRequest]:
-        query = {"status": request_status} if request_status else {}
+    async def list(
+        self,
+        request_status: RequestStatus | None = None,
+        requester_email: str | None = None,
+    ) -> list[ServiceRequest]:
+        query: dict[str, Any] = {}
+        if request_status:
+            query["status"] = request_status
+        if requester_email:
+            query["requesterEmail"] = requester_email
         documents = await self.collection.find(query).sort("submittedAt", -1).to_list(length=1000)
         return [ServiceRequest.model_validate(document) for document in documents]
 
@@ -68,6 +76,15 @@ class IdentityRepository:
         if mongo.database is None:
             raise RuntimeError("MongoDB is not connected")
         return mongo.require_database()["users"]
+
+    async def get_login_record(self, username: str) -> dict[str, Any] | None:
+        normalized = username.strip()
+        return await self.collection.find_one({
+            "$or": [
+                {"testId": normalized},
+                {"email": normalized.lower()},
+            ],
+        }, {"_id": 0})
 
     async def assigned_roles(self, email: str) -> set[RoleName]:
         if mongo.database is None:

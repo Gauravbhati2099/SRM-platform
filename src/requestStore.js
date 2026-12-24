@@ -1,5 +1,27 @@
 const STORAGE_KEY = 'orbitdesk-service-requests';
+const SESSION_TOKEN_KEY = 'orbitdesk-access-token';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const IDENTITY_API_URL = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
+
+export function getAccessToken() {
+  if (typeof window === 'undefined') return '';
+  return window.sessionStorage.getItem(SESSION_TOKEN_KEY) || '';
+}
+
+export function saveAccessToken(token) {
+  window.sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+}
+
+export function clearAccessToken() {
+  if (typeof window !== 'undefined') window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
+}
+
+function withAuth(options = {}) {
+  const headers = new Headers(options.headers || {});
+  const token = getAccessToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  return { ...options, headers };
+}
 
 const DEMO_REQUESTS = [
   { id: 'TS-F01-2401', title: 'SAP User Creation Request Form', category: 'SAP', status: 'Completed', submittedAt: '2026-08-04T09:15:00.000Z', completedAt: '2026-08-04T14:45:00.000Z', durationHours: 5.5, demo: true },
@@ -38,60 +60,62 @@ export function saveRequest(request) {
 }
 
 export async function getRequestsFromApi() {
-  const response = await fetch(`${API_URL}/api/requests`, { cache: 'no-store' });
+  const response = await fetch(`${API_URL}/api/requests`, withAuth({ cache: 'no-store' }));
   if (!response.ok) throw new Error('Request service unavailable');
   return response.json();
 }
 
 export async function getRequestFromApi(id) {
-  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}`, { cache: 'no-store' });
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}`, withAuth({ cache: 'no-store' }));
   if (!response.ok) throw new Error('Request not found');
   return response.json();
 }
 
 export async function getRequestAuditFromApi(id) {
-  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/audit`, { cache: 'no-store' });
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/audit`, withAuth({ cache: 'no-store' }));
   if (!response.ok) throw new Error('Request history unavailable');
   return response.json();
 }
 
 export async function createRequestFromApi(request) {
-  const response = await fetch(`${API_URL}/api/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
+  const response = await fetch(`${API_URL}/api/requests`, withAuth({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) }));
   if (!response.ok) throw new Error('Could not submit request');
   return response.json();
 }
 
 export async function performApproverAction(id, action, payload) {
-  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/${action}`, withAuth({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }));
   const data = await response.json();
   if (!response.ok) throw new Error(data.detail || 'Action could not be saved');
   return data;
 }
 
 export async function editRequestDetails(id, payload) {
-  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/details`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const response = await fetch(`${API_URL}/api/requests/${encodeURIComponent(id)}/details`, withAuth({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }));
   const data = await response.json();
   if (!response.ok) throw new Error(data.detail || 'Changes could not be saved');
   return data;
 }
 
-export async function getUserFromApi(testId) {
-  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
-  const response = await fetch(`${identityApiUrl}/api/identity/users/${encodeURIComponent(testId)}`, { cache: 'no-store' });
-  if (!response.ok) throw new Error('Identity service unavailable');
-  return response.json();
+export async function loginWithPassword(username, password) {
+  const response = await fetch(`${IDENTITY_API_URL}/api/identity/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || 'Sign-in failed.');
+  return data;
 }
 
-export async function getUserByEmailFromApi(email) {
-  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
-  const response = await fetch(`${identityApiUrl}/api/identity/user-by-email?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
-  if (!response.ok) throw new Error('Identity profile unavailable');
+export async function getCurrentUser() {
+  const response = await fetch(`${IDENTITY_API_URL}/api/identity/me`, withAuth({ cache: 'no-store' }));
+  if (!response.ok) throw new Error('Session is invalid or expired.');
   return response.json();
 }
 
 export async function getTestUsersFromApi() {
-  const identityApiUrl = process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'http://localhost:8001';
-  const response = await fetch(`${identityApiUrl}/api/identity/test-users`, { cache: 'no-store' });
+  const response = await fetch(`${IDENTITY_API_URL}/api/identity/test-users`, withAuth({ cache: 'no-store' }));
   if (!response.ok) throw new Error('Test users unavailable');
   return response.json();
 }
@@ -112,9 +136,10 @@ export async function getServiceHealth() {
 }
 
 export function subscribeToRequestUpdates(onRequest) {
-  if (typeof window === 'undefined' || !window.WebSocket) return () => {};
+  const token = getAccessToken();
+  if (typeof window === 'undefined' || !window.WebSocket || !token) return () => {};
   const socketUrl = API_URL.replace(/^http/, 'ws') + '/ws/requests';
-  const socket = new window.WebSocket(socketUrl);
+  const socket = new window.WebSocket(socketUrl, ['orbitdesk', `bearer.${token}`]);
   socket.onmessage = (event) => {
     try {
       const message = JSON.parse(event.data);

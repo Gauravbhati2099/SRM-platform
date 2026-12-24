@@ -9,7 +9,6 @@
     "start": "next start"
   },
   "dependencies": {
-    "@azure/msal-browser": "^5.21.0",
     "lucide-react": "latest",
     "next": "latest",
     "react": "latest",

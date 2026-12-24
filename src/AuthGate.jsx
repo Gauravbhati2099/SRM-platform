@@ -1,117 +1,47 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { PublicClientApplication } from '@azure/msal-browser';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
-import { getTestUsersFromApi, getUserByEmailFromApi, getUserFromApi } from './requestStore';
+import {
+  clearAccessToken,
+  getAccessToken,
+  getCurrentUser,
+  loginWithPassword,
+  saveAccessToken,
+} from './requestStore';
 
-const allowedDomain = '@tempsens.com';
-const testSessionKey = 'orbitdesk-test-user-id';
 const UserContext = createContext(null);
 
-export function useCurrentUser() { return useContext(UserContext); }
-
-function getMsalConfig() {
-  return {
-    auth: {
-      clientId: process.env.NEXT_PUBLIC_AZURE_CLIENT_ID || '',
-      authority: `https://login.microsoftonline.com/${process.env.NEXT_PUBLIC_AZURE_TENANT_ID || 'common'}`,
-      redirectUri: typeof window === 'undefined' ? '/' : `${window.location.origin}/login`,
-    },
-    cache: { cacheLocation: 'sessionStorage', storeAuthStateInCookie: false },
-  };
+export function useCurrentUser() {
+  return useContext(UserContext);
 }
 
-function isAllowedAccount(account) {
-  return account?.username?.toLowerCase().endsWith(allowedDomain);
-}
-
-function MicrosoftMark() {
-  return <span className="microsoft-mark" aria-hidden="true"><i /><i /><i /><i /></span>;
-}
-
-export function LoginPage({ message = '' }) {
-  const [status, setStatus] = useState(message);
+export function LoginPage() {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [status, setStatus] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
-  const [testUsers, setTestUsers] = useState([]);
-  const [selectedTestId, setSelectedTestId] = useState('');
-  const devBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
-  // Local test authentication is intentionally isolated from Microsoft auth.
-  // This also prevents placeholder Azure values in .env from triggering MSAL.
-  const configured = !devBypass && Boolean(
-    process.env.NEXT_PUBLIC_AZURE_CLIENT_ID
-    && process.env.NEXT_PUBLIC_AZURE_TENANT_ID,
-  );
 
   useEffect(() => {
-    if (!devBypass) return undefined;
-    setSelectedTestId(window.localStorage.getItem(testSessionKey) || process.env.NEXT_PUBLIC_TEST_USER_ID || 'TEST-001');
-    getTestUsersFromApi()
-      .then(setTestUsers)
-      .catch(() => setStatus('Test identities could not be loaded. Start the identity service and try again.'));
-    return undefined;
-  }, [devBypass]);
-
-  useEffect(() => {
-    if (!configured) return undefined;
+    if (!getAccessToken()) return undefined;
     let active = true;
-    const msal = new PublicClientApplication(getMsalConfig());
-
-    async function completeSignIn() {
-      await msal.initialize();
-      await msal.handleRedirectPromise();
-      let account = msal.getAllAccounts()[0];
-      if (!account) {
-        try { await msal.ssoSilent({ scopes: ['openid', 'profile', 'email'] }); account = msal.getAllAccounts()[0]; } catch { /* Redirect sign-in remains available. */ }
-      }
-      if (isAllowedAccount(account)) {
-        window.location.replace('/');
-      } else if (account) {
-        await msal.logoutRedirect({ account, postLogoutRedirectUri: '/login' });
-      } else if (active) {
-        setStatus('Sign-in was not completed. Use your organization’s approved Microsoft account.');
-      }
-    }
-
-    completeSignIn().catch(() => { if (active) setStatus('Microsoft sign-in could not be completed. Please try again.'); });
+    getCurrentUser()
+      .then(() => { if (active) window.location.replace('/'); })
+      .catch(() => clearAccessToken());
     return () => { active = false; };
-  }, [configured]);
+  }, []);
 
-  async function signIn() {
-    if (devBypass) {
-      setIsSigningIn(true);
-      setStatus('Checking test identity...');
-      try {
-        // A localStorage value is not authentication: re-check the selected
-        // development identity before allowing the local test session.
-        await getUserFromApi(selectedTestId);
-        window.localStorage.setItem(testSessionKey, selectedTestId);
-        window.location.replace('/');
-      } catch {
-        window.localStorage.removeItem(testSessionKey);
-        setStatus('That test identity is no longer available. Choose another account.');
-        setIsSigningIn(false);
-      }
-      return;
-    }
-
-    if (!configured) {
-      setStatus('Microsoft sign-in is not configured for this deployment.');
-      return;
-    }
-
+  async function signIn(event) {
+    event.preventDefault();
     setIsSigningIn(true);
-    setStatus('Opening Microsoft sign-in...');
+    setStatus('Checking your account...');
     try {
-      const msal = new PublicClientApplication(getMsalConfig());
-      await msal.initialize();
-      try {
-        const silentResult = await msal.ssoSilent({ scopes: ['openid', 'profile', 'email'] });
-        if (isAllowedAccount(silentResult.account)) { window.location.replace('/'); return; }
-      } catch { /* Redirect is the fallback when no Microsoft session is available. */ }
-      await msal.loginRedirect({ scopes: ['openid', 'profile', 'email'], prompt: 'select_account' });
-    } catch {
-      setStatus('Microsoft sign-in could not be started. Check the Entra app registration and redirect URI, then try again.');
+      const session = await loginWithPassword(username.trim(), password);
+      saveAccessToken(session.accessToken);
+      setPassword('');
+      window.location.replace('/');
+    } catch (error) {
+      setStatus(error.message || 'Sign-in failed. Check your username and password.');
       setIsSigningIn(false);
     }
   }
@@ -121,24 +51,36 @@ export function LoginPage({ message = '' }) {
       <div className="login-logo" aria-label="OrbitDesk">Orbit<span>Desk</span></div>
       <p className="eyebrow">IT SERVICE DESK <span /></p>
       <h1 id="login-title">Sign in to continue.</h1>
-      <p className="login-copy">Use your organization’s Microsoft account to access support forms and resources.</p>
-      {devBypass && <div className="test-user-picker" role="group" aria-labelledby="test-user-title">
-        <span id="test-user-title">Choose an account</span>
-        <p>Development identities only. No password is used or stored.</p>
-        <div className="test-user-list">
-          {testUsers.map((testUser) => <label className={`test-user-option${selectedTestId === testUser.testId ? ' is-selected' : ''}`} key={testUser.testId}>
-            <input type="radio" name="test-user" value={testUser.testId} checked={selectedTestId === testUser.testId} onChange={(event) => setSelectedTestId(event.target.value)} />
-            <span className="test-user-avatar" aria-hidden="true">{(testUser.displayName || testUser.testId).slice(0, 1).toUpperCase()}</span>
-            <span><strong>{testUser.displayName}</strong><small>{testUser.testId}</small></span>
-          </label>)}
-        </div>
-      </div>}
-      <button className="microsoft-button" type="button" onClick={signIn} disabled={isSigningIn || (devBypass && !selectedTestId)}>
-        <MicrosoftMark />
-        <span>{isSigningIn ? 'Connecting...' : devBypass ? 'Continue' : 'Sign in with Microsoft'}</span>
-        <ArrowRight size={17} />
-      </button>
-      <p className="login-domain"><LockKeyhole size={14} /> {devBypass ? 'Available only in local development.' : 'Only approved organization accounts are permitted.'}</p>
+      <p className="login-copy">Use the username and password assigned to your test identity.</p>
+      <form className="password-login-form" onSubmit={signIn}>
+        <label htmlFor="login-username">Username or test ID</label>
+        <input
+          id="login-username"
+          name="username"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          required
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+        />
+        <label htmlFor="login-password">Password</label>
+        <input
+          id="login-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <button className="login-submit" type="submit" disabled={isSigningIn}>
+          <span className="login-button-lock"><LockKeyhole size={17} /></span>
+          <span>{isSigningIn ? 'Signing in...' : 'Sign in'}</span>
+          <ArrowRight size={17} />
+        </button>
+      </form>
+      <p className="login-domain"><LockKeyhole size={14} /> Passwords are verified by the service and never saved to browser storage.</p>
       {status && <p className="login-status" role="alert">{status}</p>}
     </section>
   </main>;
@@ -147,61 +89,37 @@ export function LoginPage({ message = '' }) {
 export default function AuthGate({ children }) {
   const [state, setState] = useState('loading');
   const [user, setUser] = useState(null);
-  const devBypass = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true';
 
   useEffect(() => {
     let active = true;
-    if (devBypass) {
-      const testId = window.localStorage.getItem(testSessionKey);
-      if (!testId) {
-        window.location.replace('/login');
-        return () => { active = false; };
-      }
-      getUserFromApi(testId)
-        .then((testUser) => { if (active) { setUser({ ...testUser, source: 'test' }); setState('authenticated'); } })
-        .catch(() => {
-          window.localStorage.removeItem(testSessionKey);
-          window.location.replace('/login');
-        });
+    const token = getAccessToken();
+    if (!token) {
+      window.location.replace('/login');
       return () => { active = false; };
     }
-    const msal = new PublicClientApplication(getMsalConfig());
 
-    async function checkSession() {
-      if (!process.env.NEXT_PUBLIC_AZURE_CLIENT_ID || !process.env.NEXT_PUBLIC_AZURE_TENANT_ID) {
+    getCurrentUser()
+      .then((currentUser) => {
+        if (active) {
+          setUser({ ...currentUser, source: 'password' });
+          setState('authenticated');
+        }
+      })
+      .catch(() => {
+        clearAccessToken();
         window.location.replace('/login');
-        return;
-      }
+      });
 
-      await msal.initialize();
-      await msal.handleRedirectPromise();
-      let account = msal.getAllAccounts()[0];
-      if (!account) {
-        try { const silentResult = await msal.ssoSilent({ scopes: ['openid', 'profile', 'email'] }); account = silentResult.account; } catch { /* Login page handles the interactive fallback. */ }
-      }
-      if (isAllowedAccount(account)) {
-        const accountUser = { id: account.localAccountId, displayName: account.name || account.username, email: account.username, roles: [], permissions: [], source: 'microsoft' };
-        if (active) setUser(accountUser);
-        getUserByEmailFromApi(account.username).then((profile) => { if (active) setUser({ ...accountUser, ...profile, source: 'microsoft' }); }).catch(() => {});
-        if (active) setState('authenticated');
-        return;
-      }
-
-      if (account) await msal.logoutRedirect({ account, postLogoutRedirectUri: '/login' });
-      else window.location.replace('/login');
-    }
-
-    checkSession().catch(() => window.location.replace('/login'));
     return () => { active = false; };
-  }, [devBypass]);
+  }, []);
 
-  async function signOut() {
-    if (devBypass) { window.localStorage.removeItem(testSessionKey); window.location.replace('/login'); return; }
-    const msal = new PublicClientApplication(getMsalConfig());
-    await msal.initialize();
-    await msal.logoutRedirect({ account: msal.getAllAccounts()[0], postLogoutRedirectUri: '/login' });
+  function signOut() {
+    clearAccessToken();
+    window.location.replace('/login');
   }
 
-  if (state === 'authenticated') return <UserContext.Provider value={user ? { ...user, signOut } : null}>{children}</UserContext.Provider>;
-  return <main className="auth-loading" aria-live="polite">Checking your organization account...</main>;
+  if (state === 'authenticated') {
+    return <UserContext.Provider value={user ? { ...user, signOut } : null}>{children}</UserContext.Provider>;
+  }
+  return <main className="auth-loading" aria-live="polite">Checking your account...</main>;
 }

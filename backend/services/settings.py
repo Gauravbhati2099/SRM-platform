@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,8 @@ class Settings(BaseSettings):
     mongodb_database: str = "tempsens_srm"
     mongodb_server_selection_timeout_ms: int = 2000
     mongodb_update_validators: bool = False
+    auth_token_secret: str = ""
+    auth_token_ttl_seconds: int = Field(default=3600, ge=300, le=86400)
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     # Lets `next dev` use a fallback local port without breaking API access.
     cors_origin_regex: str = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"

@@ -26,7 +26,7 @@ const nextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
           {
             key: 'Content-Security-Policy',
-            value: `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}; connect-src 'self' ${requestApi.origin} ${identityApi.origin} ${requestApi.protocol === 'https:' ? 'wss' : 'ws'}://${requestApi.host} https://login.microsoftonline.com https://*.msauth.net https://*.msftauth.net${localBackendConnections}; frame-src https://login.microsoftonline.com`,
+            value: `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}; connect-src 'self' ${requestApi.origin} ${identityApi.origin} ${requestApi.protocol === 'https:' ? 'wss' : 'ws'}://${requestApi.host}${localBackendConnections}`,
           },
         ],
       },
